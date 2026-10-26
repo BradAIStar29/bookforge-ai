@@ -192,3 +192,13 @@
 | **Kilo Code** | **Dead** | N/A | **NO (No CORS)**| YES | Key | **Remove / Disable** (Fails CORS in browser) |
 | **NVIDIA NIM** | **Trial Credits** | 1,000 credits | **NO (No CORS)**| YES | Key | **Do Not Add** (Fails CORS in browser) |
 | **Cohere API** | **Trial Key** | 1,000 calls/mo | **NO / Partial** | Compatibility | Key | **Do Not Add** (Low quota + CORS restricted) |
+
+## WEEKLY WATCH — 2026-10-26
+* **CLOUDFLARE v4 API: CORS appears GONE (Kilo pattern).** Tested OPTIONS preflight + real GET on 4 endpoints (accounts root, /ai/run/*, /ai/v1/chat/completions, /ips) with 2 origins: ZERO Access-Control-Allow-Origin headers anywhere; OPTIONS returns 405/400. Needs in-app confirmation from Brad (Node harnesses can't catch CORS). If confirmed → remove/demote CF card; Mistral is the natural slot replacement.
+* **Pollinations IMAGES now rate-limited anonymously: 1 image / 45s / IP** (flux still free & 200s when spaced; ones-shot cover use unaffected). 402 JSON includes retry-after; "pollen key" at enter.pollinations.ai unlocks unlimited (optional, low priority). Text metering per 2026-10-19 note unchanged. turbo/sana tiers returned 402 during the same window (pacing, not removal).
+* **Verified healthy via live preflight (ACAO present):** Groq (*), Gemini (echo origin, 3.8 Flash free-tier default OK), OpenRouter (*), HuggingFace (*), Cerebras (*), Puter, Pollinations text (*), Mistral (*) — Mistral still NOT in app; free experimentation tier 1 RPS / 1M tok/mo. Candidate if CF dies.
+* **Kilo gateway: now fully offline** (connection refused — 000; already excluded from app failover ✓). **SambaNova: still no ACAO (stays dead).** **NVIDIA NIM: still no ACAO.**
+* **Together.ai: CORS works but NO free tier** (min $15 credit purchase; old $25-credit offers ended). Skip.
+* **GitHub Models (models.github.ai): NO ACAO — not browser-usable.** Skip.
+* **Claude Opus 5.5 via Puter: still the top add** (released 2026-09-22, 40% cheaper than Opus 5, strong creative-writing reviews; listed on developer.puter.com). Pending Brad's go since 2026-10-19.
+* Groq free tier unchanged (30 RPM, 14.4K RPD small models, 6K TPM); Gemini free tier unchanged (3.x-gen based, 3.8 Flash free). No new Groq/Gemini/Cerebras models worth adding this week. Cerebras still $5 trial + card (label accurate).
