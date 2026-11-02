@@ -202,3 +202,14 @@
 * **GitHub Models (models.github.ai): NO ACAO — not browser-usable.** Skip.
 * **Claude Opus 5.5 via Puter: still the top add** (released 2026-09-22, 40% cheaper than Opus 5, strong creative-writing reviews; listed on developer.puter.com). Pending Brad's go since 2026-10-19.
 * Groq free tier unchanged (30 RPM, 14.4K RPD small models, 6K TPM); Gemini free tier unchanged (3.x-gen based, 3.8 Flash free). No new Groq/Gemini/Cerebras models worth adding this week. Cerebras still $5 trial + card (label accurate).
+
+## WEEKLY WATCH — 2026-11-02
+* **CLOUDFLARE: CORS-dead confirmed 3rd week + INDEPENDENT confirmation** (cors.dev browser tests Oct 26: "no CORS at all, OPTIONS 405"; my probes on 3 endpoints agree). It is dead for browser apps. Recommended: remove CF card + drop from EDIT_FREE_ORDER failover (currently 4th). Mistral is the natural free replacement (CORS ✓ via probe, free mode, no card).
+* **NEW: Anthropic direct browser calls now work** via opt-in header `anthropic-dangerous-direct-browser-access: true` (verified preflight ACAO:* with x-api-key+anthropic-version headers). Candidate "Claude BYO key" backend (paid key, no free tier) — top creative-writing model, good BookForge fit. VERIFIED cors.dev guide + own probe.
+* **Cohere CORS now WORKS** (v1+v2 chat, ACAO:* — was NO/partial in the original matrix). Trial key 1,000 calls/mo. Low priority addition.
+* **Groq free tier TIGHTENED (late 2026)**: gpt-oss-120b/20b now 30 RPM / 1,000 RPD / 8K TPM / 200K tokens/day (cors.dev measured). App card still says "14,400 req/day" — stale; fix text next session.
+* **Gemini: no regression.** gemini-3.8-flash still "Free of charge" on the API free tier (per-project limits; the "Flash-Lite only" Oct 9-10 news applies to the consumer Gemini app, NOT AI Studio API). NEW: Gemini 4 Argon exists, paid only. No change needed in app.
+* **OpenRouter unchanged**: 17 free models, 20 RPM/50 RPD (1K RPD w/ $10 purchase). HuggingFace unchanged: no free credits for free accounts. Cerebras unchanged: $5/30-day trial.
+* **Kilo: moved to kilo.ai (308 redirect), still NO ACAO → stays dead.** SambaNova + NVIDIA NIM: still no ACAO. **GitHub Models: fully retired Jul 30 2026.**
+* **NEW niche option: Chrome built-in Prompt API** (on-device Gemini Nano, Chrome 148+, free, zero network) but desktop-only + 22GB disk/4GB GPU requirements — probably too heavyweight, skip unless Brad wants a local fallback.
+* **Carried: Claude Opus 5.5 via Puter** (zero-key one-line add) still pending Brad's go since 2026-10-19. Model watch ranked adds: 1) Opus 5.5, 2) Claude BYO (Anthropic direct), 3) Mistral free mode (CF replacement), 4) Groq card text fix, 5) Cohere (low).
