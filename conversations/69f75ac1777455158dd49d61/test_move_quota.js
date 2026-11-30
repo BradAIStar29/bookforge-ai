@@ -54,8 +54,11 @@ const t=(l,cond)=>{cond?pass++:fail++;console.log((cond?'✅ ':'❌ ')+l);};
   r=mk('gemini',{huggingface:true});
   t('huggingface honored in order after groq/openrouter',r.freeEditBackend()==='huggingface');
   t('edit order = groq>mistral>openrouter>huggingface, cerebras+cloudflare excluded',src.includes('const EDIT_FREE_ORDER=["groq","mistral","openrouter","huggingface"]'));
-  t('mistral in failover order, cloudflare removed',src.includes('const FAILOVER_ORDER=["groq","mistral","openrouter","huggingface","gemini","puter","cerebras","dashscope"]'));
-  t('dashscope: card + caller + keyed availability, NOT in edit-free chain (finite trial)',src.includes('{id:"dashscope"')&&src.includes('const callDashscope=')&&src.includes('if(b==="dashscope")return !!getDashscopeKey();')&&src.includes('const EDIT_FREE_ORDER=["groq","mistral","openrouter","huggingface"];'));
+  t('mistral in failover order, cloudflare removed',src.includes('const FAILOVER_ORDER=["groq","mistral","openrouter","huggingface","gemini","puter","cerebras"]'));
+  t('alibaba removed: no card/caller/routing, stored setting migrates to puter',!src.includes('{id:"dashscope"')&&!src.includes('const callDashscope=')&&!src.includes('DASHSCOPE_URL')&&src.includes('saved==="dashscope")?"puter"'));
+  t('mistral auto-model never requests paid-tier models (tier_not_allowed guard)',/mistral:\{[^}]*creative:"mistral-small-latest"/.test(src)&&!/mistral:\{[^}]*creative:"mistral-large/.test(src));
+  t('mistral default model is free-tier small',src.includes('bfai_mistral_model")||"mistral-small-latest"'));
+  t('save & verify cascades on 403 tier_not_allowed and auto-switches model',src.includes('res.status!==403')&&src.includes('setMistralModel(okModel)')&&src.includes('tier_not_allowed'));
 }
 
 // ── Part 2: zero-API chapter/book moves ──
@@ -115,7 +118,7 @@ const t=(l,cond)=>{cond?pass++:fail++;console.log((cond?'✅ ':'❌ ')+l);};
   t('sanitizer: strips Bearer prefix',fn('Bearer abc123')==='abc123');
   t('sanitizer: strips quotes + whitespace',fn('  "abc123"  ')==='abc123'&&fn("'abc123'")==='abc123');
   t('sanitizer: leaves normal keys intact',fn('Xk9aBcDeFgHiJkLmNoPqRsTuVwXyZ012')==='Xk9aBcDeFgHiJkLmNoPqRsTuVwXyZ012');
-  t('save & verify wired for mistral + dashscope',src.includes('Save & Verify Mistral Key')&&src.includes('Save & Verify DashScope Key')&&src.includes('clearBackendFailover("mistral")')&&src.includes('clearBackendFailover("dashscope")'));
+  t('save & verify wired for mistral (verify + failover-mark clear)',src.includes('Save & Verify Mistral Key')&&src.includes('clearBackendFailover("mistral")'));
   t('401 gives copy-it-again guidance (not generic invalid)',src.includes('Mistral rejected this key (401 Invalid API Key)')&&src.includes('console.mistral.ai'));
 }
 console.log(`=== ${pass} passed, ${fail} failed ===`);

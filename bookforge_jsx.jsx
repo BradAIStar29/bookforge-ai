@@ -51,7 +51,6 @@ const BACKENDS=[
   {id:"groq",label:"Groq Turbo (⚡ Fastest)",desc:"500+ tokens/sec with GPT-OSS 120B. Free tier ≈1,000 requests/day + 200K tokens/day per model (tightened late 2026)."},
   {id:"gemini",label:"Gemini API Key",desc:"Bring your own Google AI Studio key. BookForge caps usage at 1,500 requests/day; Google’s per-model limits may be lower."},
   {id:"mistral",label:"Mistral (Free tier)",desc:"Free Experiment tier: ~1 req/sec, ≈2,000 requests/day, ~1B tokens/month. Mistral Large — strong long-form prose."},
-  {id:"dashscope",label:"Alibaba Qwen (Model Studio)",desc:"Qwen3.8-Max — 2.4T params, 1M context. New accounts get 1M free tokens per model (90 days, Singapore region). Great for whole-manuscript analysis."},
   {id:"openrouter",label:"OpenRouter (25+ Free Models)",desc:"One free key unlocks 25+ free open-weight models — GPT-OSS 120B, Llama 4 Maverick, DeepSeek, Qwen3. 20 req/min, ~50-200 req/day free per model."},
   {id:"huggingface",label:"HuggingFace Router (1K/day)",desc:"Your free HF token unlocks thousands of open models incl. DeepSeek V3 + Llama 4. ~1,000 requests/day free."},
   {id:"puter",label:"Puter.js (Free — No Key)",desc:"400+ models incl. GPT-5.6, Claude Opus 5.5, Gemini 3.6. User-pays model — you pay nothing."}
@@ -122,27 +121,17 @@ const setHfModel=m=>safeLS("bfai_hf_model",m);
 // ── Mistral (free Experiment tier: 1 req/sec, ~2,000 req/day, ~1B tokens/mo; CORS-verified 2026-11) ──
 const MISTRAL_URL="https://api.mistral.ai/v1/chat/completions";
 const MISTRAL_MODELS=[
-  {id:"mistral-large-latest",label:"Mistral Large",desc:"Flagship — best quality, strong long-form prose"},
-  {id:"mistral-medium-latest",label:"Mistral Medium",desc:"Balanced quality and speed"},
-  {id:"magistral-medium-latest",label:"Magistral Medium",desc:"Reasoning model — great for outlines & review"},
-  {id:"mistral-small-latest",label:"Mistral Small",desc:"Fast & efficient — good for short tasks"}
+  {id:"mistral-small-latest",label:"Mistral Small ⭐ Free tier",desc:"Included in the free Experiment tier — best free prose quality"},
+  {id:"ministral-8b-latest",label:"Ministral 8B — Free tier",desc:"Fast open-weight — good for edits & short tasks"},
+  {id:"open-mistral-nemo",label:"Mistral Nemo — Free tier",desc:"Open-weight all-rounder"},
+  {id:"mistral-large-latest",label:"Mistral Large 💳 Paid tier only",desc:"Flagship quality — requires a paid Mistral plan (403 on free tier)"}
 ];
 const sanitizeKey=k=>String(k||"").trim().replace(/^Bearer\s+/i,"").replace(/^["']+|["']+$/g,"").trim();
 const getMistralKey=()=>localStorage.getItem("mistral_api_key")||"";
 const setMistralKey=k=>safeLS("mistral_api_key",sanitizeKey(k));
-const getMistralModel=()=>localStorage.getItem("bfai_mistral_model")||"mistral-large-latest";
+const getMistralModel=()=>localStorage.getItem("bfai_mistral_model")||"mistral-small-latest";
 const setMistralModel=m=>safeLS("bfai_mistral_model",m);
-// ── Alibaba Model Studio / DashScope (OpenAI-compatible, Singapore intl endpoint; free 1M tokens/model for 90 days) ──
-const DASHSCOPE_URL="https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions";
-const DASHSCOPE_MODELS=[
-  {id:"qwen3.8-max",label:"Qwen3.8-Max",desc:"2.4T MoE flagship — 1M context, best prose & reasoning"},
-  {id:"qwen3.7-plus",label:"Qwen3.7-Plus",desc:"Balanced quality and speed"},
-  {id:"qwen3-max",label:"Qwen3-Max",desc:"Previous flagship — strong, cheaper tokens"}
-];
-const getDashscopeKey=()=>localStorage.getItem("dashscope_api_key")||"";
-const setDashscopeKey=k=>safeLS("dashscope_api_key",sanitizeKey(k));
-const getDashscopeModel=()=>localStorage.getItem("bfai_dashscope_model")||"qwen3.8-max";
-const setDashscopeModel=m=>safeLS("bfai_dashscope_model",m);
+
 const HUGGINGFACE_MODELS=[
   {id:"meta-llama/Llama-4-Scout-17B-16E-Instruct",label:"Llama 4 Scout 17B",desc:"Fast, strong all-rounder"},
   {id:"deepseek-ai/DeepSeek-V3",label:"DeepSeek V3",desc:"671B MoE — excellent quality"},
@@ -201,10 +190,9 @@ async function callOpenAICompat(url,key,defModel,prompt,temperature=0.85,opts={}
 }
 const callOpenRouter=(p,t,o)=>callOpenAICompat(OPENROUTER_URL,getOpenRouterKey(),getOpenRouterModel(),p,t,o);
 const callMistral=(p,t,o)=>callOpenAICompat(MISTRAL_URL,getMistralKey(),resolveModel(p,o)||getMistralModel(),p,t,o);
-const callDashscope=(p,t,o)=>callOpenAICompat(DASHSCOPE_URL,getDashscopeKey(),resolveModel(p,o)||getDashscopeModel(),p,t,o);
 const callHuggingFace=(p,t,o)=>callOpenAICompat(HUGGINGFACE_URL,getHfToken(),getHfModel(),p,t,o);
 // Kilo's browser API lacks CORS. Keep old user data, but never route calls there.
-const getBackend=()=>{const saved=localStorage.getItem("bfai_backend");return(saved==="kilo"||saved==="cloudflare")?"puter":saved||"puter";}; // kilo+cloudflare: CORS-dead, migrated away
+const getBackend=()=>{const saved=localStorage.getItem("bfai_backend");return(saved==="kilo"||saved==="cloudflare"||saved==="dashscope")?"puter":saved||"puter";}; // kilo+cloudflare: CORS-dead, migrated away
 const setBackend=b=>safeLS("bfai_backend",b);
 
 // Puter text model options
@@ -430,19 +418,12 @@ const TASK_MODELS={
     reasoning:"deepseek/deepseek-chat-v3.2:free",
     multilingual:"qwen/qwen3-235b-a22b:free",
   },
-  dashscope:{
-    creative:"qwen3.8-max",
-    structured:"qwen3.7-plus",
-    short:"qwen3.7-plus",
-    reasoning:"qwen3.8-max",
-    multilingual:"qwen3.8-max",
-  },
-  mistral:{
-    creative:"mistral-large-latest",
-    structured:"mistral-large-latest",
-    short:"mistral-small-latest",
-    reasoning:"magistral-medium-latest",
-    multilingual:"mistral-large-latest",
+  mistral:{ // free Experiment tier: open-weight models only (Large/Medium = tier_not_allowed 403)
+    creative:"mistral-small-latest",
+    structured:"mistral-small-latest",
+    short:"ministral-8b-latest",
+    reasoning:"mistral-small-latest",
+    multilingual:"mistral-small-latest",
   },
   huggingface:{
     creative:"meta-llama/Llama-4-Scout-17B-16E-Instruct",
@@ -1364,7 +1345,7 @@ function initPuterLowBalanceWatcher(){
 // and known capacity. Each backend can only be tried once per call chain
 // (exhaustion marks + depth cap), so this can never loop forever.
 const BACKEND_EXHAUSTED=new Map(); // backend → expiry timestamp (ms)
-const FAILOVER_ORDER=["groq","mistral","openrouter","huggingface","gemini","puter","cerebras","dashscope"]; // Kilo is not browser-accessible; Cerebras is a paid trial, only available with a configured key
+const FAILOVER_ORDER=["groq","mistral","openrouter","huggingface","gemini","puter","cerebras"]; // Kilo is not browser-accessible; Cerebras is a paid trial, only available with a configured key
 function markBackendExhausted(b,ms){
   if(!ms)ms=b==="cloudflare"?12*3600e3:b==="gemini"?3600e3:10*60e3; // transient 429s ~10min; Cloudflare daily neurons 12h; Gemini 1h (usage pre-check is authoritative)
   BACKEND_EXHAUSTED.set(b,Date.now()+ms);
@@ -1384,7 +1365,6 @@ function backendAvailable(b){
   if(b==="cerebras")return!!getCerebrasKey();
   if(b==="cloudflare")return false; // CORS-dead from browsers (verified 3x, Oct-Nov 2026) — removed from all routing
   if(b==="mistral")return !!getMistralKey();
-  if(b==="dashscope")return !!getDashscopeKey();
   if(b==="openrouter")return!!getOpenRouterKey();
   if(b==="huggingface")return!!getHfToken();
   if(b==="gemini")return!!getKey()&&getUsage()<DAILY_LIMIT;
@@ -1423,7 +1403,6 @@ function dispatchAICall(backend,prompt,temperature,opts){
   if(backend==="kilo")return callKilo(prompt,temperature,opts);
   if(backend==="cloudflare")return callCloudflare(prompt,temperature,opts);
   if(backend==="mistral")return callMistral(prompt,temperature,opts);
-  if(backend==="dashscope")return callDashscope(prompt,temperature,opts);
   if(backend==="openrouter")return callOpenRouter(prompt,temperature,opts);
   if(backend==="huggingface")return callHuggingFace(prompt,temperature,opts);
   return callGemini(prompt,temperature,opts);
@@ -1605,11 +1584,7 @@ async function testConnection(){
       const r=await callMistral("Say OK",0.1,{max_tokens:5});
       return{ok:true,msg:"✅ Mistral works! Model: "+getMistralModel()+" — Response: "+(r||"OK").slice(0,50)};
     }
-    if(backend==="dashscope"){
-      if(!getDashscopeKey())return{ok:false,msg:"No DashScope key set — add one in Settings."};
-      const r=await callDashscope("Say OK",0.1,{max_tokens:5});
-      return{ok:true,msg:"✅ Alibaba Qwen works! Model: "+getDashscopeModel()+" — Response: "+(r||"OK").slice(0,50)};
-    }
+
     return{ok:false,msg:"Unknown backend: "+backend};
   }catch(e){
     return{ok:false,msg:errMsg(e)};
@@ -2400,8 +2375,6 @@ function exportLibraryBackup(){
         groq_api_key:localStorage.getItem("groq_api_key"),
         mistral_api_key:localStorage.getItem("mistral_api_key"),
         bfai_mistral_model:localStorage.getItem("bfai_mistral_model"),
-        dashscope_api_key:localStorage.getItem("dashscope_api_key"),
-        bfai_dashscope_model:localStorage.getItem("bfai_dashscope_model"),
         cerebras_api_key:localStorage.getItem("cerebras_api_key"),
         cloudflare_account:localStorage.getItem("cf_account_id"),
         cloudflare_token:localStorage.getItem("cf_api_token"),
@@ -3416,35 +3389,36 @@ function SettingsModal({onClose}){
     setMistralKeySaved(true);setTimeout(()=>setMistralKeySaved(false),2000);
     setMistralStatus({state:"checking",msg:"Verifying with Mistral…"});
     try{
-      const r=await fetch(MISTRAL_URL,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+k},body:JSON.stringify({model:getMistralModel(),messages:[{role:"user",content:"Reply OK"}],max_tokens:5})});
-      if(r.ok){setMistralStatus({state:"ok",msg:"✅ Key verified — Mistral is live and ready to use."});}
-      else{
-        const body=await r.text().catch(()=>"");
-        if(r.status===401)setMistralStatus({state:"bad",msg:"❌ Mistral rejected this key (401 Invalid API Key). Copy it again from console.mistral.ai → API Keys and paste the whole string — check for missing characters, extra spaces, or a partial copy."});
-        else if(r.status===402)setMistralStatus({state:"bad",msg:"⚠️ Key is valid but the account is out of credits (402)."});
-        else setMistralStatus({state:"bad",msg:"⚠️ Mistral error ("+r.status+"): "+cleanErrBody(body)});
+      // try the selected model, then cascade through free-tier-safe ones on
+      // 403 tier_not_allowed — auto-select the first model the plan allows
+      const tryModel=async(m)=>{
+        const r=await fetch(MISTRAL_URL,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+k},body:JSON.stringify({model:m,messages:[{role:"user",content:"Reply OK"}],max_tokens:5})});
+        return{ok:r.ok,status:r.status,body:r.ok?"":await r.text().catch(()=>"")};
+      };
+      const order=[getMistralModel(),"mistral-small-latest","ministral-8b-latest","open-mistral-nemo"].filter((v,i,a)=>a.indexOf(v)===i);
+      let okModel=null,last=null;
+      for(const m of order){
+        const res=await tryModel(m);
+        if(res.ok){okModel=m;break;}
+        last=res;
+        if(res.status!==403)break; // only cascade on tier restrictions; 401/402 stop here
+      }
+      if(okModel){
+        const switched=okModel!==getMistralModel();
+        if(switched)setMistralModel(okModel);
+        setMistralStatus({state:"ok",msg:switched
+          ?`✅ Key verified — your plan doesn't include the previous model, so I switched you to ${okModel} (free tier). Mistral is ready.`
+          :"✅ Key verified — Mistral is live and ready to use."});
+      }else if(last?.status===401){
+        setMistralStatus({state:"bad",msg:"❌ Mistral rejected this key (401 Invalid API Key). Copy it again from console.mistral.ai → API Keys — check for missing characters, extra spaces, or a partial copy."});
+      }else if(last?.status===402){
+        setMistralStatus({state:"bad",msg:"⚠️ Key is valid but the account is out of credits (402)."});
+      }else if(last?.status===403){
+        setMistralStatus({state:"bad",msg:"🔒 Key is valid, but none of the free-tier models are enabled on this plan (403 tier_not_allowed). Check your plan at console.mistral.ai → Plans, or use another backend."});
+      }else{
+        setMistralStatus({state:"bad",msg:"⚠️ Mistral error ("+(last?.status||"?")+"): "+cleanErrBody(last?.body||"")});
       }
     }catch(e){setMistralStatus({state:"bad",msg:"📡 Couldn't reach Mistral — check your connection and try again."});}
-  };
-  const [dashscopeKeyDraft,setDashscopeKeyDraft]=useState(getDashscopeKey());
-  const [dashscopeKeySaved,setDashscopeKeySaved]=useState(false);
-  const [dashscopeStatus,setDashscopeStatus]=useState(null);
-  const saveDashscopeKey=async()=>{
-    const k=sanitizeKey(dashscopeKeyDraft);
-    if(!k)return;
-    setDashscopeKey(k);clearBackendFailover("dashscope");
-    setDashscopeKeySaved(true);setTimeout(()=>setDashscopeKeySaved(false),2000);
-    setDashscopeStatus({state:"checking",msg:"Verifying with Alibaba…"});
-    try{
-      const r=await fetch(DASHSCOPE_URL,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+k},body:JSON.stringify({model:getDashscopeModel(),messages:[{role:"user",content:"Reply OK"}],max_tokens:5})});
-      if(r.ok){setDashscopeStatus({state:"ok",msg:"✅ Key verified — Qwen is live and ready to use."});}
-      else{
-        const body=await r.text().catch(()=>"");
-        if(r.status===401)setDashscopeStatus({state:"bad",msg:"❌ Alibaba rejected this key (401). Re-copy it from Model Studio → API-KEY (Singapore region)."});
-        else if(r.status===403)setDashscopeStatus({state:"bad",msg:"⚠️ Key accepted but access denied (403) — the model may not be enabled for your account, or you need the Singapore (international) region."});
-        else setDashscopeStatus({state:"bad",msg:"⚠️ Alibaba error ("+r.status+"): "+cleanErrBody(body)});
-      }
-    }catch(e){setDashscopeStatus({state:"bad",msg:"📡 Couldn't reach Alibaba — check your connection and try again."});}
   };
   const [hfTokenDraft,setHfTokenDraft]=useState(getHfToken());
   const [hfSaved,setHfSaved]=useState(false);
@@ -3494,7 +3468,7 @@ function SettingsModal({onClose}){
                 </div>):null;})()}
                 {BACKENDS.map(b=>{
                   const sel=getBackend()===b.id;
-                  const badge=b.id==="puter"?"🎁 No Key Needed":b.id==="groq"?"⚡ Fastest":b.id==="mistral"?"🌬️ Free Tier":b.id==="dashscope"?"🧧 1M Free Tokens":b.id==="cerebras"?"💳 Paid Trial":b.id==="openrouter"?"📦 25+ Free Models":b.id==="huggingface"?"🤗 1K/day Free":b.id==="gemini"?"🔑 BYO Key":"🔌 Backend";
+                  const badge=b.id==="puter"?"🎁 No Key Needed":b.id==="groq"?"⚡ Fastest":b.id==="mistral"?"🌬️ Free Tier":b.id==="cerebras"?"💳 Paid Trial":b.id==="openrouter"?"📦 25+ Free Models":b.id==="huggingface"?"🤗 1K/day Free":b.id==="gemini"?"🔑 BYO Key":"🔌 Backend";
                   const badgeColor=b.id==="puter"?"bg-green-500/20 text-green-300 border-green-500/30":b.id==="groq"?"bg-orange-500/20 text-orange-300 border-orange-500/30":b.id==="cerebras"?"bg-red-500/15 text-red-300 border-red-500/30":"bg-purple-500/20 text-purple-300 border-purple-500/30";
                   return (
                     <button key={b.id} onClick={()=>{setBackend(b.id);setBackendChanged(true);setTimeout(()=>setBackendChanged(false),2000);}} className={`text-left p-3.5 rounded-2xl border transition-all ${sel?"bg-purple-500/20 border-purple-500 text-white shadow-lg shadow-purple-500/10 ring-1 ring-purple-500/50":"bg-white/5 border-white/10 text-white/60 hover:border-purple-400/50"}`}>
@@ -3581,7 +3555,7 @@ function SettingsModal({onClose}){
                 <div>
                   <div className="bg-teal-500/10 border border-teal-500/20 rounded-xl p-4 mb-4">
                     <p className="text-teal-300 text-sm font-medium mb-1">🌬️ Mistral — free Experiment tier</p>
-                    <p className="text-white/40 text-xs leading-relaxed">~1 request/sec · ≈2,000 requests/day · ~1B tokens/month, free. <a href="https://console.mistral.ai/api-keys" target="_blank" rel="noopener noreferrer" className="text-teal-400 underline">Get a free Mistral API key →</a></p>
+                    <p className="text-white/40 text-xs leading-relaxed">~1 request/sec · ≈2,000 requests/day · ~1B tokens/month, free. Free tier includes the open-weight models (Small, Ministral, Nemo) — Large/Medium need a paid plan. <a href="https://console.mistral.ai/api-keys" target="_blank" rel="noopener noreferrer" className="text-teal-400 underline">Get a free Mistral API key →</a></p>
                   </div>
                   <label className="text-white/60 text-sm font-medium block mb-2">Mistral API Key</label>
                   <input type="password" placeholder="your Mistral key" value={mistralKeyDraft} onChange={e=>setMistralKeyDraft(e.target.value)} onKeyDown={e=>e.key==="Enter"&&saveMistralKey()} className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white placeholder-white/30 focus:outline-none focus:border-teal-500 mb-4 font-mono text-sm"/>
@@ -3590,68 +3564,6 @@ function SettingsModal({onClose}){
                   <label className="text-white/60 text-sm font-medium block mb-2">Model</label>
                   <select value={getMistralModel()} onChange={e=>setMistralModel(e.target.value)} className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white text-sm mb-2 focus:outline-none focus:border-teal-500">
                     {MISTRAL_MODELS.map(m=><option key={m.id} value={m.id} className="bg-gray-800">{m.label} — {m.desc}</option>)}
-                  </select>
-                </div>
-              )}
-              {/* Alibaba Qwen / DashScope (only show if dashscope backend) */}
-              {getBackend()==="dashscope"&&(
-                <div>
-                  <div className="bg-indigo-500/10 border border-indigo-500/20 rounded-xl p-4 mb-4">
-                    <p className="text-indigo-300 text-sm font-medium mb-1">🧧 Alibaba Qwen — 1M free tokens per model</p>
-                    <p className="text-white/40 text-xs leading-relaxed">New accounts get 1M free tokens per Qwen model, valid 90 days (Singapore region). Qwen3.8-Max: 2.4T params, 1M context — ideal for whole-manuscript analysis. <a href="https://modelstudio.console.alibabacloud.com" target="_blank" rel="noopener noreferrer" className="text-indigo-400 underline">Get a Model Studio API key →</a></p>
-                  </div>
-                  <label className="text-white/60 text-sm font-medium block mb-2">DashScope API Key</label>
-                  <input type="password" placeholder="sk-..." value={dashscopeKeyDraft} onChange={e=>setDashscopeKeyDraft(e.target.value)} onKeyDown={e=>e.key==="Enter"&&saveDashscopeKey()} className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white placeholder-white/30 focus:outline-none focus:border-indigo-500 mb-4 font-mono text-sm"/>
-                  <button onClick={saveDashscopeKey} disabled={!dashscopeKeyDraft.trim()} className={`w-full py-3 rounded-xl font-semibold transition-all mb-2 ${dashscopeKeySaved?"bg-green-500 text-white":"bg-gradient-to-r from-indigo-500 to-purple-500 text-white hover:opacity-90 disabled:opacity-50"}`}>{dashscopeKeySaved?"✅ Saved!":"Save & Verify DashScope Key"}</button>
-                  {dashscopeStatus&&<p className={`text-xs leading-relaxed mb-4 rounded-xl px-3 py-2 ${dashscopeStatus.state==="ok"?"bg-green-500/10 text-green-300 border border-green-500/20":dashscopeStatus.state==="checking"?"bg-white/5 text-white/60 border border-white/10":"bg-red-500/10 text-red-300 border border-red-500/20"}`}>{dashscopeStatus.msg}</p>}
-                  <label className="text-white/60 text-sm font-medium block mb-2">Model</label>
-                  <select value={getDashscopeModel()} onChange={e=>setDashscopeModel(e.target.value)} className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white text-sm mb-2 focus:outline-none focus:border-indigo-500">
-                    {DASHSCOPE_MODELS.map(m=><option key={m.id} value={m.id} className="bg-gray-800">{m.label} — {m.desc}</option>)}
-                  </select>
-                </div>
-              )}
-              {/* Kilo (only show if kilo backend) */}
-              {getBackend()==="kilo"&&(
-                <div>
-                  <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-4 mb-4">
-                    <p className="text-amber-300 text-sm font-medium mb-1">⚠️ Kilo is currently CORS-blocked in browsers</p>
-                    <p className="text-white/40 text-xs leading-relaxed">Kilo's gateway stopped sending CORS headers, so browser calls fail. BookForge auto-routes to Puter.js when Kilo fails — or pick a different backend above.</p>
-                  </div>
-                  <label className="text-white/60 text-sm font-medium block mb-2">Text Generation Model</label>
-                  <select value={getKiloModel()} onChange={e=>setKiloModel(e.target.value)} className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white text-sm mb-2 focus:outline-none focus:border-green-500">
-                    {KILO_MODELS.map(m=><option key={m.id} value={m.id} className="bg-gray-800">{m.label} — {m.desc}</option>)}
-                  </select>
-                </div>
-              )}
-              {/* OpenRouter (only show if openrouter backend) */}
-              {getBackend()==="openrouter"&&(
-                <div>
-                  <div className="bg-violet-500/10 border border-violet-500/20 rounded-xl p-4 mb-4">
-                    <p className="text-violet-300 text-sm font-medium mb-1">📦 OpenRouter — 25+ free models, one key</p>
-                    <p className="text-white/40 text-xs leading-relaxed">Free API key unlocks GPT-OSS 120B, Llama 4 Maverick, DeepSeek, Qwen3 and more at :free pricing — 20 req/min, ~50-200 req/day per model. <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer" className="text-violet-400 underline">Get a free OpenRouter key →</a></p>
-                  </div>
-                  <label className="text-white/60 text-sm font-medium block mb-2">OpenRouter API Key</label>
-                  <input type="password" placeholder="sk-or-v1-..." value={orKeyDraft} onChange={e=>setOrKeyDraft(e.target.value)} onKeyDown={e=>e.key==="Enter"&&saveOrKey()} className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white placeholder-white/30 focus:outline-none focus:border-violet-500 mb-4 font-mono text-sm"/>
-                  <button onClick={saveOrKey} disabled={!orKeyDraft.trim()} className={`w-full py-3 rounded-xl font-semibold transition-all mb-4 ${orKeySaved?"bg-green-500 text-white":"bg-gradient-to-r from-violet-500 to-pink-500 text-white hover:opacity-90 disabled:opacity-50"}`}>{orKeySaved?"✅ Saved!":"Save OpenRouter Key"}</button>
-                  <label className="text-white/60 text-sm font-medium block mb-2">Free Model</label>
-                  <select value={getOpenRouterModel()} onChange={e=>setOpenRouterModel(e.target.value)} className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white text-sm mb-2 focus:outline-none focus:border-violet-500">
-                    {OPENROUTER_MODELS.map(m=><option key={m.id} value={m.id} className="bg-gray-800">{m.label} — {m.desc}</option>)}
-                  </select>
-                </div>
-              )}
-              {/* HuggingFace (only show if huggingface backend) */}
-              {getBackend()==="huggingface"&&(
-                <div>
-                  <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-xl p-4 mb-4">
-                    <p className="text-yellow-300 text-sm font-medium mb-1">🤗 HuggingFace Router — ~1,000 requests/day free</p>
-                    <p className="text-white/40 text-xs leading-relaxed">A free HF access token unlocks thousands of open-source models. <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener noreferrer" className="text-yellow-400 underline">Get a free token →</a></p>
-                  </div>
-                  <label className="text-white/60 text-sm font-medium block mb-2">HuggingFace Access Token</label>
-                  <input type="password" placeholder="hf_..." value={hfTokenDraft} onChange={e=>setHfTokenDraft(e.target.value)} onKeyDown={e=>e.key==="Enter"&&saveHf()} className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white placeholder-white/30 focus:outline-none focus:border-yellow-500 mb-4 font-mono text-sm"/>
-                  <button onClick={saveHf} disabled={!hfTokenDraft.trim()} className={`w-full py-3 rounded-xl font-semibold transition-all mb-4 ${hfSaved?"bg-green-500 text-white":"bg-gradient-to-r from-yellow-500 to-pink-500 text-white hover:opacity-90 disabled:opacity-50"}`}>{hfSaved?"✅ Saved!":"Save HuggingFace Token"}</button>
-                  <label className="text-white/60 text-sm font-medium block mb-2">Model</label>
-                  <select value={getHfModel()} onChange={e=>setHfModel(e.target.value)} className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white text-sm mb-2 focus:outline-none focus:border-yellow-500">
-                    {HUGGINGFACE_MODELS.map(m=><option key={m.id} value={m.id} className="bg-gray-800">{m.label} — {m.desc}</option>)}
                   </select>
                 </div>
               )}
@@ -3770,7 +3682,6 @@ function Header({onBack,title,subtitle,onSettings,onTour,activeTab,setActiveTab}
           {getBackend()==="kilo"&&<span className="text-xs text-green-400 font-medium px-2 py-1 bg-green-500/10 rounded-lg border border-green-500/20">🎁 Kilo Free</span>}
           {getBackend()==="cloudflare"&&<span className="text-xs text-orange-400 font-medium px-2 py-1 bg-orange-500/10 rounded-lg border border-orange-500/20">☁️ CF Workers AI</span>}
           {getBackend()==="mistral"&&<span className="text-xs text-teal-400 font-medium px-2 py-1 bg-teal-500/10 rounded-lg border border-teal-500/20">🌬️ Mistral Free</span>}
-          {getBackend()==="dashscope"&&<span className="text-xs text-indigo-400 font-medium px-2 py-1 bg-indigo-500/10 rounded-lg border border-indigo-500/20">🧧 Qwen Trial</span>}
           {getBackend()==="openrouter"&&<span className="text-xs text-violet-400 font-medium px-2 py-1 bg-violet-500/10 rounded-lg border border-violet-500/20">📦 OpenRouter Free</span>}
           {getBackend()==="huggingface"&&<span className="text-xs text-yellow-400 font-medium px-2 py-1 bg-yellow-500/10 rounded-lg border border-yellow-500/20">🤗 HuggingFace</span>}
           {getBackend()==="groq"&&(
