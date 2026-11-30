@@ -1387,7 +1387,9 @@ function failoverStatus(){
   const orig=getBackend();
   const routed=backendAvailable(orig)?orig:nextAvailableBackend(orig);
   const exp=BACKEND_EXHAUSTED.get(orig);
-  return{original:orig,routedTo:routed,exhaustedFor:exp&&exp>Date.now()?Math.max(0,Math.round((exp-Date.now())/60000)):0};
+  const exhausted=!!(exp&&exp>Date.now());
+  // unavailable WITHOUT an exhaustion mark = missing key/credentials, not a limit
+  return{original:orig,routedTo:routed,exhaustedFor:exhausted?Math.max(0,Math.round((exp-Date.now())/60000)):0,noCreds:!exhausted};
 }
 function notifyQuotaSwitch(from,to){
   try{window.dispatchEvent(new CustomEvent("bfai:retry",{detail:{reason:"notice",msg:`⚠️ ${from} hit its limit — auto-switching to ${to} for this session.`}}));}catch(e){}
@@ -3418,8 +3420,8 @@ function SettingsModal({onClose}){
                 {(()=>{const fs=failoverStatus();return fs.routedTo&&fs.routedTo!==fs.original?(
                 <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 mb-4 flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-amber-200 text-sm font-semibold">↩︎ Failover active — {fs.original} hit its limit</p>
-                    <p className="text-white/40 text-xs mt-0.5">Calls are routing to <span className="text-amber-300 font-semibold">{fs.routedTo}</span>{fs.exhaustedFor?` — reverts automatically in ~${fs.exhaustedFor} min`:""}. Click revert to switch back immediately.</p>
+                    <p className="text-amber-200 text-sm font-semibold">{fs.noCreds?"🔑 "+fs.original+" needs an API key":"↩︎ Failover active — "+fs.original+" hit its limit"}</p>
+                    <p className="text-white/40 text-xs mt-0.5">{fs.noCreds?"Add a key below, or pick another backend. Meanwhile calls route to":"Calls are routing to"} <span className="text-amber-300 font-semibold">{fs.routedTo}</span>{fs.exhaustedFor?` — reverts automatically in ~${fs.exhaustedFor} min`:""}.</p>
                   </div>
                   <button onClick={()=>{clearBackendFailover(getBackend());setTestStatus(null);}} className="bg-amber-500/20 text-amber-200 border border-amber-500/40 px-3 py-2 rounded-lg text-xs font-semibold hover:bg-amber-500/30 shrink-0">↩︎ Revert now</button>
                 </div>):null;})()}
