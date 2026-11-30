@@ -107,5 +107,16 @@ const t=(l,cond)=>{cond?pass++:fail++;console.log((cond?'✅ ':'❌ ')+l);};
   t('chaptersWordCount: empty/blank safe',chaptersWordCount([{content:'   '},{}, {content:'a b c'}])===3);
 }
 
+// ── Key save flow: sanitizer + verify-on-save (2026-11-29) ──
+{
+  const m=src.match(/const sanitizeKey=([^;]+);/);
+  t('sanitizeKey exists',!!m);
+  const fn=new Function('return '+m[1])();
+  t('sanitizer: strips Bearer prefix',fn('Bearer abc123')==='abc123');
+  t('sanitizer: strips quotes + whitespace',fn('  "abc123"  ')==='abc123'&&fn("'abc123'")==='abc123');
+  t('sanitizer: leaves normal keys intact',fn('Xk9aBcDeFgHiJkLmNoPqRsTuVwXyZ012')==='Xk9aBcDeFgHiJkLmNoPqRsTuVwXyZ012');
+  t('save & verify wired for mistral + dashscope',src.includes('Save & Verify Mistral Key')&&src.includes('Save & Verify DashScope Key')&&src.includes('clearBackendFailover("mistral")')&&src.includes('clearBackendFailover("dashscope")'));
+  t('401 gives copy-it-again guidance (not generic invalid)',src.includes('Mistral rejected this key (401 Invalid API Key)')&&src.includes('console.mistral.ai'));
+}
 console.log(`=== ${pass} passed, ${fail} failed ===`);
 process.exit(fail?1:0);

@@ -127,8 +127,9 @@ const MISTRAL_MODELS=[
   {id:"magistral-medium-latest",label:"Magistral Medium",desc:"Reasoning model — great for outlines & review"},
   {id:"mistral-small-latest",label:"Mistral Small",desc:"Fast & efficient — good for short tasks"}
 ];
+const sanitizeKey=k=>String(k||"").trim().replace(/^Bearer\s+/i,"").replace(/^["']+|["']+$/g,"").trim();
 const getMistralKey=()=>localStorage.getItem("mistral_api_key")||"";
-const setMistralKey=k=>safeLS("mistral_api_key",k.trim());
+const setMistralKey=k=>safeLS("mistral_api_key",sanitizeKey(k));
 const getMistralModel=()=>localStorage.getItem("bfai_mistral_model")||"mistral-large-latest";
 const setMistralModel=m=>safeLS("bfai_mistral_model",m);
 // ── Alibaba Model Studio / DashScope (OpenAI-compatible, Singapore intl endpoint; free 1M tokens/model for 90 days) ──
@@ -139,7 +140,7 @@ const DASHSCOPE_MODELS=[
   {id:"qwen3-max",label:"Qwen3-Max",desc:"Previous flagship — strong, cheaper tokens"}
 ];
 const getDashscopeKey=()=>localStorage.getItem("dashscope_api_key")||"";
-const setDashscopeKey=k=>safeLS("dashscope_api_key",k.trim());
+const setDashscopeKey=k=>safeLS("dashscope_api_key",sanitizeKey(k));
 const getDashscopeModel=()=>localStorage.getItem("bfai_dashscope_model")||"qwen3.8-max";
 const setDashscopeModel=m=>safeLS("bfai_dashscope_model",m);
 const HUGGINGFACE_MODELS=[
@@ -3407,10 +3408,44 @@ function SettingsModal({onClose}){
   const saveOrKey=()=>{setOpenRouterKey(orKeyDraft);setOrKeySaved(true);setTimeout(()=>setOrKeySaved(false),2000);};
   const [mistralKeyDraft,setMistralKeyDraft]=useState(getMistralKey());
   const [mistralKeySaved,setMistralKeySaved]=useState(false);
-  const saveMistralKey=()=>{setMistralKey(mistralKeyDraft);setMistralKeySaved(true);setTimeout(()=>setMistralKeySaved(false),2000);};
+  const [mistralStatus,setMistralStatus]=useState(null);
+  const saveMistralKey=async()=>{
+    const k=sanitizeKey(mistralKeyDraft);
+    if(!k)return;
+    setMistralKey(k);clearBackendFailover("mistral"); // a fresh key must clear any old "dead" mark
+    setMistralKeySaved(true);setTimeout(()=>setMistralKeySaved(false),2000);
+    setMistralStatus({state:"checking",msg:"Verifying with Mistral…"});
+    try{
+      const r=await fetch(MISTRAL_URL,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+k},body:JSON.stringify({model:getMistralModel(),messages:[{role:"user",content:"Reply OK"}],max_tokens:5})});
+      if(r.ok){setMistralStatus({state:"ok",msg:"✅ Key verified — Mistral is live and ready to use."});}
+      else{
+        const body=await r.text().catch(()=>"");
+        if(r.status===401)setMistralStatus({state:"bad",msg:"❌ Mistral rejected this key (401 Invalid API Key). Copy it again from console.mistral.ai → API Keys and paste the whole string — check for missing characters, extra spaces, or a partial copy."});
+        else if(r.status===402)setMistralStatus({state:"bad",msg:"⚠️ Key is valid but the account is out of credits (402)."});
+        else setMistralStatus({state:"bad",msg:"⚠️ Mistral error ("+r.status+"): "+cleanErrBody(body)});
+      }
+    }catch(e){setMistralStatus({state:"bad",msg:"📡 Couldn't reach Mistral — check your connection and try again."});}
+  };
   const [dashscopeKeyDraft,setDashscopeKeyDraft]=useState(getDashscopeKey());
   const [dashscopeKeySaved,setDashscopeKeySaved]=useState(false);
-  const saveDashscopeKey=()=>{setDashscopeKey(dashscopeKeyDraft);setDashscopeKeySaved(true);setTimeout(()=>setDashscopeKeySaved(false),2000);};
+  const [dashscopeStatus,setDashscopeStatus]=useState(null);
+  const saveDashscopeKey=async()=>{
+    const k=sanitizeKey(dashscopeKeyDraft);
+    if(!k)return;
+    setDashscopeKey(k);clearBackendFailover("dashscope");
+    setDashscopeKeySaved(true);setTimeout(()=>setDashscopeKeySaved(false),2000);
+    setDashscopeStatus({state:"checking",msg:"Verifying with Alibaba…"});
+    try{
+      const r=await fetch(DASHSCOPE_URL,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+k},body:JSON.stringify({model:getDashscopeModel(),messages:[{role:"user",content:"Reply OK"}],max_tokens:5})});
+      if(r.ok){setDashscopeStatus({state:"ok",msg:"✅ Key verified — Qwen is live and ready to use."});}
+      else{
+        const body=await r.text().catch(()=>"");
+        if(r.status===401)setDashscopeStatus({state:"bad",msg:"❌ Alibaba rejected this key (401). Re-copy it from Model Studio → API-KEY (Singapore region)."});
+        else if(r.status===403)setDashscopeStatus({state:"bad",msg:"⚠️ Key accepted but access denied (403) — the model may not be enabled for your account, or you need the Singapore (international) region."});
+        else setDashscopeStatus({state:"bad",msg:"⚠️ Alibaba error ("+r.status+"): "+cleanErrBody(body)});
+      }
+    }catch(e){setDashscopeStatus({state:"bad",msg:"📡 Couldn't reach Alibaba — check your connection and try again."});}
+  };
   const [hfTokenDraft,setHfTokenDraft]=useState(getHfToken());
   const [hfSaved,setHfSaved]=useState(false);
   const saveHf=()=>{setHfToken(hfTokenDraft);setHfSaved(true);setTimeout(()=>setHfSaved(false),2000);}; // null | "testing" | "ok" | "fail"
@@ -3550,7 +3585,8 @@ function SettingsModal({onClose}){
                   </div>
                   <label className="text-white/60 text-sm font-medium block mb-2">Mistral API Key</label>
                   <input type="password" placeholder="your Mistral key" value={mistralKeyDraft} onChange={e=>setMistralKeyDraft(e.target.value)} onKeyDown={e=>e.key==="Enter"&&saveMistralKey()} className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white placeholder-white/30 focus:outline-none focus:border-teal-500 mb-4 font-mono text-sm"/>
-                  <button onClick={saveMistralKey} disabled={!mistralKeyDraft.trim()} className={`w-full py-3 rounded-xl font-semibold transition-all mb-4 ${mistralKeySaved?"bg-green-500 text-white":"bg-gradient-to-r from-teal-500 to-cyan-500 text-white hover:opacity-90 disabled:opacity-50"}`}>{mistralKeySaved?"✅ Saved!":"Save Mistral Key"}</button>
+                  <button onClick={saveMistralKey} disabled={!mistralKeyDraft.trim()} className={`w-full py-3 rounded-xl font-semibold transition-all mb-2 ${mistralKeySaved?"bg-green-500 text-white":"bg-gradient-to-r from-teal-500 to-cyan-500 text-white hover:opacity-90 disabled:opacity-50"}`}>{mistralKeySaved?"✅ Saved!":"Save & Verify Mistral Key"}</button>
+                  {mistralStatus&&<p className={`text-xs leading-relaxed mb-4 rounded-xl px-3 py-2 ${mistralStatus.state==="ok"?"bg-green-500/10 text-green-300 border border-green-500/20":mistralStatus.state==="checking"?"bg-white/5 text-white/60 border border-white/10":"bg-red-500/10 text-red-300 border border-red-500/20"}`}>{mistralStatus.msg}</p>}
                   <label className="text-white/60 text-sm font-medium block mb-2">Model</label>
                   <select value={getMistralModel()} onChange={e=>setMistralModel(e.target.value)} className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white text-sm mb-2 focus:outline-none focus:border-teal-500">
                     {MISTRAL_MODELS.map(m=><option key={m.id} value={m.id} className="bg-gray-800">{m.label} — {m.desc}</option>)}
@@ -3566,7 +3602,8 @@ function SettingsModal({onClose}){
                   </div>
                   <label className="text-white/60 text-sm font-medium block mb-2">DashScope API Key</label>
                   <input type="password" placeholder="sk-..." value={dashscopeKeyDraft} onChange={e=>setDashscopeKeyDraft(e.target.value)} onKeyDown={e=>e.key==="Enter"&&saveDashscopeKey()} className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white placeholder-white/30 focus:outline-none focus:border-indigo-500 mb-4 font-mono text-sm"/>
-                  <button onClick={saveDashscopeKey} disabled={!dashscopeKeyDraft.trim()} className={`w-full py-3 rounded-xl font-semibold transition-all mb-4 ${dashscopeKeySaved?"bg-green-500 text-white":"bg-gradient-to-r from-indigo-500 to-purple-500 text-white hover:opacity-90 disabled:opacity-50"}`}>{dashscopeKeySaved?"✅ Saved!":"Save DashScope Key"}</button>
+                  <button onClick={saveDashscopeKey} disabled={!dashscopeKeyDraft.trim()} className={`w-full py-3 rounded-xl font-semibold transition-all mb-2 ${dashscopeKeySaved?"bg-green-500 text-white":"bg-gradient-to-r from-indigo-500 to-purple-500 text-white hover:opacity-90 disabled:opacity-50"}`}>{dashscopeKeySaved?"✅ Saved!":"Save & Verify DashScope Key"}</button>
+                  {dashscopeStatus&&<p className={`text-xs leading-relaxed mb-4 rounded-xl px-3 py-2 ${dashscopeStatus.state==="ok"?"bg-green-500/10 text-green-300 border border-green-500/20":dashscopeStatus.state==="checking"?"bg-white/5 text-white/60 border border-white/10":"bg-red-500/10 text-red-300 border border-red-500/20"}`}>{dashscopeStatus.msg}</p>}
                   <label className="text-white/60 text-sm font-medium block mb-2">Model</label>
                   <select value={getDashscopeModel()} onChange={e=>setDashscopeModel(e.target.value)} className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white text-sm mb-2 focus:outline-none focus:border-indigo-500">
                     {DASHSCOPE_MODELS.map(m=><option key={m.id} value={m.id} className="bg-gray-800">{m.label} — {m.desc}</option>)}
