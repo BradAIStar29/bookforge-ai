@@ -23,7 +23,8 @@ const notifyCfSwitch=()=>{};
 const notifyBackendSwitch=()=>{}, notifyPuterLowBalance=()=>{};const notifyOutageSwitch=()=>{};const BACKENDS=[{id:'groq',label:'Groq Turbo (x)'},{id:'openrouter',label:'OpenRouter (x)'},{id:'huggingface',label:'HuggingFace (x)'},{id:'mistral',label:'Mistral (x)'},{id:'cerebras',label:'Cerebras (x)'},{id:'gemini',label:'Gemini (x)'}];
 const mk=b=>(prompt,temp,opts)=>{CALLS.push(b);if(FAILMAP[b])throw FAILMAP[b];const res=b+"-result";if(opts&&opts.onStream)opts.onStream(res);return res;};
 const callGroq=mk("groq"),callCerebras=mk("cerebras"),callCloudflare=mk("cloudflare");
-const callGemini=mk("gemini"),callPuter=mk("puter"),callKilo=mk("kilo"),callOpenRouter=mk("openrouter"),callHuggingFace=mk("huggingface"),callMistral=mk("mistral");
+const callGemini=mk("gemini"),callPuter=mk("puter"),callKilo=mk("kilo"),callOpenRouter=mk("openrouter"),callHuggingFace=mk("huggingface"),callMistral=mk("mistral"),callDashscope=mk("dashscope");
+const getDashscopeKey=()=>CONFIG.dsKey||"";
 
 eval(block); // defines BACKEND_EXHAUSTED, callAI, callAIStream, etc.
 

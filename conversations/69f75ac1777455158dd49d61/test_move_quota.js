@@ -54,7 +54,8 @@ const t=(l,cond)=>{cond?pass++:fail++;console.log((cond?'✅ ':'❌ ')+l);};
   r=mk('gemini',{huggingface:true});
   t('huggingface honored in order after groq/openrouter',r.freeEditBackend()==='huggingface');
   t('edit order = groq>mistral>openrouter>huggingface, cerebras+cloudflare excluded',src.includes('const EDIT_FREE_ORDER=["groq","mistral","openrouter","huggingface"]'));
-  t('mistral in failover order, cloudflare removed',src.includes('const FAILOVER_ORDER=["groq","mistral","openrouter","huggingface","gemini","puter","cerebras"]'));
+  t('mistral in failover order, cloudflare removed',src.includes('const FAILOVER_ORDER=["groq","mistral","openrouter","huggingface","gemini","puter","cerebras","dashscope"]'));
+  t('dashscope: card + caller + keyed availability, NOT in edit-free chain (finite trial)',src.includes('{id:"dashscope"')&&src.includes('const callDashscope=')&&src.includes('if(b==="dashscope")return !!getDashscopeKey();')&&src.includes('const EDIT_FREE_ORDER=["groq","mistral","openrouter","huggingface"];'));
 }
 
 // ── Part 2: zero-API chapter/book moves ──

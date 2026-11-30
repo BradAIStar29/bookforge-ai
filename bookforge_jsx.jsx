@@ -51,6 +51,7 @@ const BACKENDS=[
   {id:"groq",label:"Groq Turbo (⚡ Fastest)",desc:"500+ tokens/sec with GPT-OSS 120B. Free tier ≈1,000 requests/day + 200K tokens/day per model (tightened late 2026)."},
   {id:"gemini",label:"Gemini API Key",desc:"Bring your own Google AI Studio key. BookForge caps usage at 1,500 requests/day; Google’s per-model limits may be lower."},
   {id:"mistral",label:"Mistral (Free tier)",desc:"Free Experiment tier: ~1 req/sec, ≈2,000 requests/day, ~1B tokens/month. Mistral Large — strong long-form prose."},
+  {id:"dashscope",label:"Alibaba Qwen (Model Studio)",desc:"Qwen3.8-Max — 2.4T params, 1M context. New accounts get 1M free tokens per model (90 days, Singapore region). Great for whole-manuscript analysis."},
   {id:"openrouter",label:"OpenRouter (25+ Free Models)",desc:"One free key unlocks 25+ free open-weight models — GPT-OSS 120B, Llama 4 Maverick, DeepSeek, Qwen3. 20 req/min, ~50-200 req/day free per model."},
   {id:"huggingface",label:"HuggingFace Router (1K/day)",desc:"Your free HF token unlocks thousands of open models incl. DeepSeek V3 + Llama 4. ~1,000 requests/day free."},
   {id:"puter",label:"Puter.js (Free — No Key)",desc:"400+ models incl. GPT-5.6, Claude Opus 5.5, Gemini 3.6. User-pays model — you pay nothing."}
@@ -130,6 +131,17 @@ const getMistralKey=()=>localStorage.getItem("mistral_api_key")||"";
 const setMistralKey=k=>safeLS("mistral_api_key",k.trim());
 const getMistralModel=()=>localStorage.getItem("bfai_mistral_model")||"mistral-large-latest";
 const setMistralModel=m=>safeLS("bfai_mistral_model",m);
+// ── Alibaba Model Studio / DashScope (OpenAI-compatible, Singapore intl endpoint; free 1M tokens/model for 90 days) ──
+const DASHSCOPE_URL="https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions";
+const DASHSCOPE_MODELS=[
+  {id:"qwen3.8-max",label:"Qwen3.8-Max",desc:"2.4T MoE flagship — 1M context, best prose & reasoning"},
+  {id:"qwen3.7-plus",label:"Qwen3.7-Plus",desc:"Balanced quality and speed"},
+  {id:"qwen3-max",label:"Qwen3-Max",desc:"Previous flagship — strong, cheaper tokens"}
+];
+const getDashscopeKey=()=>localStorage.getItem("dashscope_api_key")||"";
+const setDashscopeKey=k=>safeLS("dashscope_api_key",k.trim());
+const getDashscopeModel=()=>localStorage.getItem("bfai_dashscope_model")||"qwen3.8-max";
+const setDashscopeModel=m=>safeLS("bfai_dashscope_model",m);
 const HUGGINGFACE_MODELS=[
   {id:"meta-llama/Llama-4-Scout-17B-16E-Instruct",label:"Llama 4 Scout 17B",desc:"Fast, strong all-rounder"},
   {id:"deepseek-ai/DeepSeek-V3",label:"DeepSeek V3",desc:"671B MoE — excellent quality"},
@@ -188,6 +200,7 @@ async function callOpenAICompat(url,key,defModel,prompt,temperature=0.85,opts={}
 }
 const callOpenRouter=(p,t,o)=>callOpenAICompat(OPENROUTER_URL,getOpenRouterKey(),getOpenRouterModel(),p,t,o);
 const callMistral=(p,t,o)=>callOpenAICompat(MISTRAL_URL,getMistralKey(),resolveModel(p,o)||getMistralModel(),p,t,o);
+const callDashscope=(p,t,o)=>callOpenAICompat(DASHSCOPE_URL,getDashscopeKey(),resolveModel(p,o)||getDashscopeModel(),p,t,o);
 const callHuggingFace=(p,t,o)=>callOpenAICompat(HUGGINGFACE_URL,getHfToken(),getHfModel(),p,t,o);
 // Kilo's browser API lacks CORS. Keep old user data, but never route calls there.
 const getBackend=()=>{const saved=localStorage.getItem("bfai_backend");return(saved==="kilo"||saved==="cloudflare")?"puter":saved||"puter";}; // kilo+cloudflare: CORS-dead, migrated away
@@ -415,6 +428,13 @@ const TASK_MODELS={
     short:"openai/gpt-oss-120b:free",
     reasoning:"deepseek/deepseek-chat-v3.2:free",
     multilingual:"qwen/qwen3-235b-a22b:free",
+  },
+  dashscope:{
+    creative:"qwen3.8-max",
+    structured:"qwen3.7-plus",
+    short:"qwen3.7-plus",
+    reasoning:"qwen3.8-max",
+    multilingual:"qwen3.8-max",
   },
   mistral:{
     creative:"mistral-large-latest",
@@ -1343,7 +1363,7 @@ function initPuterLowBalanceWatcher(){
 // and known capacity. Each backend can only be tried once per call chain
 // (exhaustion marks + depth cap), so this can never loop forever.
 const BACKEND_EXHAUSTED=new Map(); // backend → expiry timestamp (ms)
-const FAILOVER_ORDER=["groq","mistral","openrouter","huggingface","gemini","puter","cerebras"]; // Kilo is not browser-accessible; Cerebras is a paid trial, only available with a configured key
+const FAILOVER_ORDER=["groq","mistral","openrouter","huggingface","gemini","puter","cerebras","dashscope"]; // Kilo is not browser-accessible; Cerebras is a paid trial, only available with a configured key
 function markBackendExhausted(b,ms){
   if(!ms)ms=b==="cloudflare"?12*3600e3:b==="gemini"?3600e3:10*60e3; // transient 429s ~10min; Cloudflare daily neurons 12h; Gemini 1h (usage pre-check is authoritative)
   BACKEND_EXHAUSTED.set(b,Date.now()+ms);
@@ -1363,6 +1383,7 @@ function backendAvailable(b){
   if(b==="cerebras")return!!getCerebrasKey();
   if(b==="cloudflare")return false; // CORS-dead from browsers (verified 3x, Oct-Nov 2026) — removed from all routing
   if(b==="mistral")return !!getMistralKey();
+  if(b==="dashscope")return !!getDashscopeKey();
   if(b==="openrouter")return!!getOpenRouterKey();
   if(b==="huggingface")return!!getHfToken();
   if(b==="gemini")return!!getKey()&&getUsage()<DAILY_LIMIT;
@@ -1401,6 +1422,7 @@ function dispatchAICall(backend,prompt,temperature,opts){
   if(backend==="kilo")return callKilo(prompt,temperature,opts);
   if(backend==="cloudflare")return callCloudflare(prompt,temperature,opts);
   if(backend==="mistral")return callMistral(prompt,temperature,opts);
+  if(backend==="dashscope")return callDashscope(prompt,temperature,opts);
   if(backend==="openrouter")return callOpenRouter(prompt,temperature,opts);
   if(backend==="huggingface")return callHuggingFace(prompt,temperature,opts);
   return callGemini(prompt,temperature,opts);
@@ -1581,6 +1603,11 @@ async function testConnection(){
       if(!getMistralKey())return{ok:false,msg:"No Mistral API key set — add one in Settings."};
       const r=await callMistral("Say OK",0.1,{max_tokens:5});
       return{ok:true,msg:"✅ Mistral works! Model: "+getMistralModel()+" — Response: "+(r||"OK").slice(0,50)};
+    }
+    if(backend==="dashscope"){
+      if(!getDashscopeKey())return{ok:false,msg:"No DashScope key set — add one in Settings."};
+      const r=await callDashscope("Say OK",0.1,{max_tokens:5});
+      return{ok:true,msg:"✅ Alibaba Qwen works! Model: "+getDashscopeModel()+" — Response: "+(r||"OK").slice(0,50)};
     }
     return{ok:false,msg:"Unknown backend: "+backend};
   }catch(e){
@@ -2372,6 +2399,8 @@ function exportLibraryBackup(){
         groq_api_key:localStorage.getItem("groq_api_key"),
         mistral_api_key:localStorage.getItem("mistral_api_key"),
         bfai_mistral_model:localStorage.getItem("bfai_mistral_model"),
+        dashscope_api_key:localStorage.getItem("dashscope_api_key"),
+        bfai_dashscope_model:localStorage.getItem("bfai_dashscope_model"),
         cerebras_api_key:localStorage.getItem("cerebras_api_key"),
         cloudflare_account:localStorage.getItem("cf_account_id"),
         cloudflare_token:localStorage.getItem("cf_api_token"),
@@ -3379,6 +3408,9 @@ function SettingsModal({onClose}){
   const [mistralKeyDraft,setMistralKeyDraft]=useState(getMistralKey());
   const [mistralKeySaved,setMistralKeySaved]=useState(false);
   const saveMistralKey=()=>{setMistralKey(mistralKeyDraft);setMistralKeySaved(true);setTimeout(()=>setMistralKeySaved(false),2000);};
+  const [dashscopeKeyDraft,setDashscopeKeyDraft]=useState(getDashscopeKey());
+  const [dashscopeKeySaved,setDashscopeKeySaved]=useState(false);
+  const saveDashscopeKey=()=>{setDashscopeKey(dashscopeKeyDraft);setDashscopeKeySaved(true);setTimeout(()=>setDashscopeKeySaved(false),2000);};
   const [hfTokenDraft,setHfTokenDraft]=useState(getHfToken());
   const [hfSaved,setHfSaved]=useState(false);
   const saveHf=()=>{setHfToken(hfTokenDraft);setHfSaved(true);setTimeout(()=>setHfSaved(false),2000);}; // null | "testing" | "ok" | "fail"
@@ -3427,7 +3459,7 @@ function SettingsModal({onClose}){
                 </div>):null;})()}
                 {BACKENDS.map(b=>{
                   const sel=getBackend()===b.id;
-                  const badge=b.id==="puter"?"🎁 No Key Needed":b.id==="groq"?"⚡ Fastest":b.id==="mistral"?"🌬️ Free Tier":b.id==="cerebras"?"💳 Paid Trial":b.id==="openrouter"?"📦 25+ Free Models":b.id==="huggingface"?"🤗 1K/day Free":b.id==="gemini"?"🔑 BYO Key":"🔌 Backend";
+                  const badge=b.id==="puter"?"🎁 No Key Needed":b.id==="groq"?"⚡ Fastest":b.id==="mistral"?"🌬️ Free Tier":b.id==="dashscope"?"🧧 1M Free Tokens":b.id==="cerebras"?"💳 Paid Trial":b.id==="openrouter"?"📦 25+ Free Models":b.id==="huggingface"?"🤗 1K/day Free":b.id==="gemini"?"🔑 BYO Key":"🔌 Backend";
                   const badgeColor=b.id==="puter"?"bg-green-500/20 text-green-300 border-green-500/30":b.id==="groq"?"bg-orange-500/20 text-orange-300 border-orange-500/30":b.id==="cerebras"?"bg-red-500/15 text-red-300 border-red-500/30":"bg-purple-500/20 text-purple-300 border-purple-500/30";
                   return (
                     <button key={b.id} onClick={()=>{setBackend(b.id);setBackendChanged(true);setTimeout(()=>setBackendChanged(false),2000);}} className={`text-left p-3.5 rounded-2xl border transition-all ${sel?"bg-purple-500/20 border-purple-500 text-white shadow-lg shadow-purple-500/10 ring-1 ring-purple-500/50":"bg-white/5 border-white/10 text-white/60 hover:border-purple-400/50"}`}>
@@ -3522,6 +3554,22 @@ function SettingsModal({onClose}){
                   <label className="text-white/60 text-sm font-medium block mb-2">Model</label>
                   <select value={getMistralModel()} onChange={e=>setMistralModel(e.target.value)} className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white text-sm mb-2 focus:outline-none focus:border-teal-500">
                     {MISTRAL_MODELS.map(m=><option key={m.id} value={m.id} className="bg-gray-800">{m.label} — {m.desc}</option>)}
+                  </select>
+                </div>
+              )}
+              {/* Alibaba Qwen / DashScope (only show if dashscope backend) */}
+              {getBackend()==="dashscope"&&(
+                <div>
+                  <div className="bg-indigo-500/10 border border-indigo-500/20 rounded-xl p-4 mb-4">
+                    <p className="text-indigo-300 text-sm font-medium mb-1">🧧 Alibaba Qwen — 1M free tokens per model</p>
+                    <p className="text-white/40 text-xs leading-relaxed">New accounts get 1M free tokens per Qwen model, valid 90 days (Singapore region). Qwen3.8-Max: 2.4T params, 1M context — ideal for whole-manuscript analysis. <a href="https://modelstudio.console.alibabacloud.com" target="_blank" rel="noopener noreferrer" className="text-indigo-400 underline">Get a Model Studio API key →</a></p>
+                  </div>
+                  <label className="text-white/60 text-sm font-medium block mb-2">DashScope API Key</label>
+                  <input type="password" placeholder="sk-..." value={dashscopeKeyDraft} onChange={e=>setDashscopeKeyDraft(e.target.value)} onKeyDown={e=>e.key==="Enter"&&saveDashscopeKey()} className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white placeholder-white/30 focus:outline-none focus:border-indigo-500 mb-4 font-mono text-sm"/>
+                  <button onClick={saveDashscopeKey} disabled={!dashscopeKeyDraft.trim()} className={`w-full py-3 rounded-xl font-semibold transition-all mb-4 ${dashscopeKeySaved?"bg-green-500 text-white":"bg-gradient-to-r from-indigo-500 to-purple-500 text-white hover:opacity-90 disabled:opacity-50"}`}>{dashscopeKeySaved?"✅ Saved!":"Save DashScope Key"}</button>
+                  <label className="text-white/60 text-sm font-medium block mb-2">Model</label>
+                  <select value={getDashscopeModel()} onChange={e=>setDashscopeModel(e.target.value)} className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white text-sm mb-2 focus:outline-none focus:border-indigo-500">
+                    {DASHSCOPE_MODELS.map(m=><option key={m.id} value={m.id} className="bg-gray-800">{m.label} — {m.desc}</option>)}
                   </select>
                 </div>
               )}
@@ -3685,6 +3733,7 @@ function Header({onBack,title,subtitle,onSettings,onTour,activeTab,setActiveTab}
           {getBackend()==="kilo"&&<span className="text-xs text-green-400 font-medium px-2 py-1 bg-green-500/10 rounded-lg border border-green-500/20">🎁 Kilo Free</span>}
           {getBackend()==="cloudflare"&&<span className="text-xs text-orange-400 font-medium px-2 py-1 bg-orange-500/10 rounded-lg border border-orange-500/20">☁️ CF Workers AI</span>}
           {getBackend()==="mistral"&&<span className="text-xs text-teal-400 font-medium px-2 py-1 bg-teal-500/10 rounded-lg border border-teal-500/20">🌬️ Mistral Free</span>}
+          {getBackend()==="dashscope"&&<span className="text-xs text-indigo-400 font-medium px-2 py-1 bg-indigo-500/10 rounded-lg border border-indigo-500/20">🧧 Qwen Trial</span>}
           {getBackend()==="openrouter"&&<span className="text-xs text-violet-400 font-medium px-2 py-1 bg-violet-500/10 rounded-lg border border-violet-500/20">📦 OpenRouter Free</span>}
           {getBackend()==="huggingface"&&<span className="text-xs text-yellow-400 font-medium px-2 py-1 bg-yellow-500/10 rounded-lg border border-yellow-500/20">🤗 HuggingFace</span>}
           {getBackend()==="groq"&&(
