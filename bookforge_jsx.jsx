@@ -53,7 +53,7 @@ const BACKENDS=[
   {id:"mistral",label:"Mistral (Free tier)",desc:"Free Experiment tier: ~1 req/sec, ≈2,000 requests/day, ~1B tokens/month. Mistral Large — strong long-form prose."},
   {id:"openrouter",label:"OpenRouter (25+ Free Models)",desc:"One free key unlocks 25+ free open-weight models — GPT-OSS 120B, Llama 4 Maverick, DeepSeek, Qwen3. 20 req/min, ~50-200 req/day free per model."},
   {id:"huggingface",label:"HuggingFace Router (1K/day)",desc:"Your free HF token unlocks thousands of open models incl. DeepSeek V3 + Llama 4. ~1,000 requests/day free."},
-  {id:"puter",label:"Puter.js (Free — No Key)",desc:"400+ models incl. GPT-5.5, Claude Opus 5, Gemini 3.6. User-pays model — you pay nothing."}
+  {id:"puter",label:"Puter.js (Free — No Key)",desc:"400+ models incl. GPT-5.6, Claude Opus 5.5, Gemini 3.6. User-pays model — you pay nothing."}
 ];
 // ── Kilo Code (no API key needed, auto-routes to free models) ──
 const KILO_URL="https://api.kilo.ai/api/gateway/chat/completions"; // moved 2026-09: old /api/gateway root now 404s
@@ -3425,7 +3425,7 @@ function SettingsModal({onClose}){
                 </div>):null;})()}
                 {BACKENDS.map(b=>{
                   const sel=getBackend()===b.id;
-                  const badge=b.id==="puter"?"🎁 No Key Needed":b.id==="groq"?"⚡ Fastest":b.id==="cloudflare"?"☁️ 10K/day":b.id==="cerebras"?"💳 Paid Trial":b.id==="openrouter"?"📦 25+ Free Models":b.id==="huggingface"?"🤗 1K/day Free":b.id==="gemini"?"🔑 BYO Key":"⚡ Puter Free";
+                  const badge=b.id==="puter"?"🎁 No Key Needed":b.id==="groq"?"⚡ Fastest":b.id==="mistral"?"🌬️ Free Tier":b.id==="cerebras"?"💳 Paid Trial":b.id==="openrouter"?"📦 25+ Free Models":b.id==="huggingface"?"🤗 1K/day Free":b.id==="gemini"?"🔑 BYO Key":"🔌 Backend";
                   const badgeColor=b.id==="puter"?"bg-green-500/20 text-green-300 border-green-500/30":b.id==="groq"?"bg-orange-500/20 text-orange-300 border-orange-500/30":b.id==="cerebras"?"bg-red-500/15 text-red-300 border-red-500/30":"bg-purple-500/20 text-purple-300 border-purple-500/30";
                   return (
                     <button key={b.id} onClick={()=>{setBackend(b.id);setBackendChanged(true);setTimeout(()=>setBackendChanged(false),2000);}} className={`text-left p-3.5 rounded-2xl border transition-all ${sel?"bg-purple-500/20 border-purple-500 text-white shadow-lg shadow-purple-500/10 ring-1 ring-purple-500/50":"bg-white/5 border-white/10 text-white/60 hover:border-purple-400/50"}`}>
@@ -3461,7 +3461,7 @@ function SettingsModal({onClose}){
                 <div>
                   <div className="bg-purple-500/10 border border-purple-500/20 rounded-xl p-4 mb-4">
                     <p className="text-purple-300 text-sm font-medium mb-1">🎁 Puter.js = Free, no API key!</p>
-                    <p className="text-white/40 text-xs leading-relaxed">Access 400+ AI models (GPT-5.5, Claude Opus 5, Gemini 3.6, and more) for free. Uses Puter's user-pays model — your users cover their own AI costs via their Puter account. <a href="https://puter.com" target="_blank" rel="noopener noreferrer" className="text-purple-400 underline">Create a free Puter account →</a></p>
+                    <p className="text-white/40 text-xs leading-relaxed">Access 400+ AI models (GPT-5.6, Claude Opus 5.5, Gemini 3.6, and more) for free. Uses Puter's user-pays model — your users cover their own AI costs via their Puter account. <a href="https://puter.com" target="_blank" rel="noopener noreferrer" className="text-purple-400 underline">Create a free Puter account →</a></p>
                   </div>
                   <label className="text-white/60 text-sm font-medium block mb-2">Text Generation Model</label>
                   <select value={getPuterTextModel()} onChange={e=>setPuterTextModel(e.target.value)} className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white text-sm mb-2 focus:outline-none focus:border-purple-500">
@@ -3570,7 +3570,7 @@ function SettingsModal({onClose}){
               )}
               {/* 💚 Quota Saver note */}
               <div className="mt-4 bg-green-500/10 border border-green-500/25 rounded-xl p-3">
-                <p className="text-green-200/80 text-xs leading-relaxed">💚 <strong>Quota Saver:</strong> analysis, review, and rewrite calls automatically route to your free backends first (Groq → OpenRouter → HuggingFace → Cloudflare) whenever their keys are configured — your Gemini budget is reserved for writing new chapters.</p>
+                <p className="text-green-200/80 text-xs leading-relaxed">💚 <strong>Quota Saver:</strong> analysis, review, and rewrite calls automatically route to your free backends first (Groq → Mistral → OpenRouter → HuggingFace) whenever their keys are configured — your Gemini budget is reserved for writing new chapters.</p>
               </div>
               {/* 🔌 Test Connection — available for EVERY backend */}
               <div className="mt-6 pt-5 border-t border-white/10">
