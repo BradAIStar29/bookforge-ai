@@ -48,9 +48,9 @@ const setKey=k=>localStorage.setItem("gemini_api_key",k.trim());
 // ── AI Backend selector (Gemini API key OR Puter.js free) ──
 const BACKENDS=[
   {id:"cerebras",label:"Cerebras (trial credits)",desc:"Wafer-scale ultra-fast inference. \u26a0\ufe0f No longer free (Aug 2026): $5 trial credits, expire in 30 days, card required. Catalog: GPT-OSS 120B, Qwen 3.8 27B."},
-  {id:"groq",label:"Groq Turbo (⚡ Fastest)",desc:"500+ tokens/sec with GPT-OSS 120B. Free API key; actual daily/model limits vary by account."},
+  {id:"groq",label:"Groq Turbo (⚡ Fastest)",desc:"500+ tokens/sec with GPT-OSS 120B. Free tier ≈1,000 requests/day + 200K tokens/day per model (tightened late 2026)."},
   {id:"gemini",label:"Gemini API Key",desc:"Bring your own Google AI Studio key. BookForge caps usage at 1,500 requests/day; Google’s per-model limits may be lower."},
-  {id:"cloudflare",label:"Cloudflare Workers AI (10K/day)",desc:"75+ models incl. Llama 4 Scout, gpt-oss-120B, Mistral, DeepSeek. 10K Neurons/day free, no credit card."},
+  {id:"mistral",label:"Mistral (Free tier)",desc:"Free Experiment tier: ~1 req/sec, ≈2,000 requests/day, ~1B tokens/month. Mistral Large — strong long-form prose."},
   {id:"openrouter",label:"OpenRouter (25+ Free Models)",desc:"One free key unlocks 25+ free open-weight models — GPT-OSS 120B, Llama 4 Maverick, DeepSeek, Qwen3. 20 req/min, ~50-200 req/day free per model."},
   {id:"huggingface",label:"HuggingFace Router (1K/day)",desc:"Your free HF token unlocks thousands of open models incl. DeepSeek V3 + Llama 4. ~1,000 requests/day free."},
   {id:"puter",label:"Puter.js (Free — No Key)",desc:"400+ models incl. GPT-5.5, Claude Opus 5, Gemini 3.6. User-pays model — you pay nothing."}
@@ -118,6 +118,18 @@ const getHfToken=()=>localStorage.getItem("hf_api_token")||"";
 const setHfToken=v=>safeLS("hf_api_token",v.trim());
 const getHfModel=()=>localStorage.getItem("bfai_hf_model")||"meta-llama/Llama-4-Scout-17B-16E-Instruct";
 const setHfModel=m=>safeLS("bfai_hf_model",m);
+// ── Mistral (free Experiment tier: 1 req/sec, ~2,000 req/day, ~1B tokens/mo; CORS-verified 2026-11) ──
+const MISTRAL_URL="https://api.mistral.ai/v1/chat/completions";
+const MISTRAL_MODELS=[
+  {id:"mistral-large-latest",label:"Mistral Large",desc:"Flagship — best quality, strong long-form prose"},
+  {id:"mistral-medium-latest",label:"Mistral Medium",desc:"Balanced quality and speed"},
+  {id:"magistral-medium-latest",label:"Magistral Medium",desc:"Reasoning model — great for outlines & review"},
+  {id:"mistral-small-latest",label:"Mistral Small",desc:"Fast & efficient — good for short tasks"}
+];
+const getMistralKey=()=>localStorage.getItem("mistral_api_key")||"";
+const setMistralKey=k=>safeLS("mistral_api_key",k.trim());
+const getMistralModel=()=>localStorage.getItem("bfai_mistral_model")||"mistral-large-latest";
+const setMistralModel=m=>safeLS("bfai_mistral_model",m);
 const HUGGINGFACE_MODELS=[
   {id:"meta-llama/Llama-4-Scout-17B-16E-Instruct",label:"Llama 4 Scout 17B",desc:"Fast, strong all-rounder"},
   {id:"deepseek-ai/DeepSeek-V3",label:"DeepSeek V3",desc:"671B MoE — excellent quality"},
@@ -175,9 +187,10 @@ async function callOpenAICompat(url,key,defModel,prompt,temperature=0.85,opts={}
   throw{code:"TIMEOUT",msg:"Request timed out (90s)."};
 }
 const callOpenRouter=(p,t,o)=>callOpenAICompat(OPENROUTER_URL,getOpenRouterKey(),getOpenRouterModel(),p,t,o);
+const callMistral=(p,t,o)=>callOpenAICompat(MISTRAL_URL,getMistralKey(),resolveModel(p,o)||getMistralModel(),p,t,o);
 const callHuggingFace=(p,t,o)=>callOpenAICompat(HUGGINGFACE_URL,getHfToken(),getHfModel(),p,t,o);
 // Kilo's browser API lacks CORS. Keep old user data, but never route calls there.
-const getBackend=()=>{const saved=localStorage.getItem("bfai_backend");return saved==="kilo"?"puter":saved||"puter";};
+const getBackend=()=>{const saved=localStorage.getItem("bfai_backend");return(saved==="kilo"||saved==="cloudflare")?"puter":saved||"puter";}; // kilo+cloudflare: CORS-dead, migrated away
 const setBackend=b=>safeLS("bfai_backend",b);
 
 // Puter text model options
@@ -186,6 +199,7 @@ const PUTER_TEXT_MODELS=[
   {id:"openai/gpt-5.6-terra",label:"GPT-5.6 Terra",desc:"GPT-5.6 mid-tier — great quality, faster"},
   {id:"openai/gpt-5.6-luna",label:"GPT-5.6 Luna",desc:"GPT-5.6 smallest — fast & efficient"},
   {id:"google/gemini-3.6-flash",label:"Gemini 3.6 Flash",desc:"Google's latest — fast, great default"},
+  {id:"anthropic/claude-opus-5-5",label:"Claude Opus 5.5 ⭐ NEW",desc:"Anthropic's newest flagship — best creative writing, 40% cheaper than Opus 5"},
   {id:"anthropic/claude-opus-5",label:"Claude Opus 5",desc:"Best for creative writing & long-form prose"},
   {id:"deepseek/deepseek-v4-flash",label:"DeepSeek V4 Flash ⭐ NEW",desc:"284B params, 13B active — faster than V4 Pro, great reasoning"},
   {id:"qwen/qwen3.8-flash",label:"Qwen 3.8 Flash ⭐ NEW",desc:"125B params, 1M context, 128K output — multimodal, super long books"},
@@ -401,6 +415,13 @@ const TASK_MODELS={
     short:"openai/gpt-oss-120b:free",
     reasoning:"deepseek/deepseek-chat-v3.2:free",
     multilingual:"qwen/qwen3-235b-a22b:free",
+  },
+  mistral:{
+    creative:"mistral-large-latest",
+    structured:"mistral-large-latest",
+    short:"mistral-small-latest",
+    reasoning:"magistral-medium-latest",
+    multilingual:"mistral-large-latest",
   },
   huggingface:{
     creative:"meta-llama/Llama-4-Scout-17B-16E-Instruct",
@@ -1322,7 +1343,7 @@ function initPuterLowBalanceWatcher(){
 // and known capacity. Each backend can only be tried once per call chain
 // (exhaustion marks + depth cap), so this can never loop forever.
 const BACKEND_EXHAUSTED=new Map(); // backend → expiry timestamp (ms)
-const FAILOVER_ORDER=["groq","cloudflare","openrouter","huggingface","gemini","puter","cerebras"]; // Kilo is not browser-accessible; Cerebras is a paid trial, only available with a configured key
+const FAILOVER_ORDER=["groq","mistral","openrouter","huggingface","gemini","puter","cerebras"]; // Kilo is not browser-accessible; Cerebras is a paid trial, only available with a configured key
 function markBackendExhausted(b,ms){
   if(!ms)ms=b==="cloudflare"?12*3600e3:b==="gemini"?3600e3:10*60e3; // transient 429s ~10min; Cloudflare daily neurons 12h; Gemini 1h (usage pre-check is authoritative)
   BACKEND_EXHAUSTED.set(b,Date.now()+ms);
@@ -1340,7 +1361,8 @@ function backendAvailable(b){
   if(b==="puter")return!PUTER_LOW_BALANCE;
   if(b==="groq")return!!getGroqKey();
   if(b==="cerebras")return!!getCerebrasKey();
-  if(b==="cloudflare")return!!(getCloudflareAccountId()&&getCloudflareToken())&&!CF_SESSION_DEAD;
+  if(b==="cloudflare")return false; // CORS-dead from browsers (verified 3x, Oct-Nov 2026) — removed from all routing
+  if(b==="mistral")return !!getMistralKey();
   if(b==="openrouter")return!!getOpenRouterKey();
   if(b==="huggingface")return!!getHfToken();
   if(b==="gemini")return!!getKey()&&getUsage()<DAILY_LIMIT;
@@ -1376,6 +1398,7 @@ function dispatchAICall(backend,prompt,temperature,opts){
   if(backend==="cerebras")return callCerebras(prompt,temperature,opts);
   if(backend==="kilo")return callKilo(prompt,temperature,opts);
   if(backend==="cloudflare")return callCloudflare(prompt,temperature,opts);
+  if(backend==="mistral")return callMistral(prompt,temperature,opts);
   if(backend==="openrouter")return callOpenRouter(prompt,temperature,opts);
   if(backend==="huggingface")return callHuggingFace(prompt,temperature,opts);
   return callGemini(prompt,temperature,opts);
@@ -1443,7 +1466,7 @@ async function callAI(prompt,temperature=0.85,opts={},_depth=0){
 // routes to a free backend first when one is configured. This keeps the
 // Gemini 1,500/day budget for writing and makes edit capability effectively
 // unlimited with a free Groq/OpenRouter/HuggingFace/Cloudflare key.
-const EDIT_FREE_ORDER=["groq","openrouter","huggingface","cloudflare"];
+const EDIT_FREE_ORDER=["groq","mistral","openrouter","huggingface"];
 function freeEditBackend(){
   if(EDIT_FREE_ORDER.includes(getBackend()))return null; // configured backend is already free — use it
   for(const b of EDIT_FREE_ORDER){if(b!==getBackend()&&backendAvailable(b))return b;}
@@ -1552,10 +1575,10 @@ async function testConnection(){
         return{ok:false,msg:"❌ Kilo Code is unreachable from browsers right now (their gateway dropped CORS). BookForge will auto-fall back to Puter.js — or pick another backend: Settings → API Key."};
       }
     }
-    if(backend==="cloudflare"){
-      if(!getCloudflareAccountId()||!getCloudflareToken())return{ok:false,msg:"Cloudflare account ID + API token required — add in Settings."};
-      const r=await callCloudflare("Say OK",0.1,{max_tokens:5});
-      return{ok:true,msg:"✅ Cloudflare Workers AI works! Model: "+getCloudflareModel()+" — Response: "+(r||"OK").slice(0,50)};
+    if(backend==="mistral"){
+      if(!getMistralKey())return{ok:false,msg:"No Mistral API key set — add one in Settings."};
+      const r=await callMistral("Say OK",0.1,{max_tokens:5});
+      return{ok:true,msg:"✅ Mistral works! Model: "+getMistralModel()+" — Response: "+(r||"OK").slice(0,50)};
     }
     return{ok:false,msg:"Unknown backend: "+backend};
   }catch(e){
@@ -2345,6 +2368,8 @@ function exportLibraryBackup(){
         gemini_api_key:localStorage.getItem("gemini_api_key"),
         bfai_gemini_model:localStorage.getItem("bfai_gemini_model"),
         groq_api_key:localStorage.getItem("groq_api_key"),
+        mistral_api_key:localStorage.getItem("mistral_api_key"),
+        bfai_mistral_model:localStorage.getItem("bfai_mistral_model"),
         cerebras_api_key:localStorage.getItem("cerebras_api_key"),
         cloudflare_account:localStorage.getItem("cf_account_id"),
         cloudflare_token:localStorage.getItem("cf_api_token"),
@@ -3349,6 +3374,9 @@ function SettingsModal({onClose}){
   const [orKeyDraft,setOrKeyDraft]=useState(getOpenRouterKey());
   const [orKeySaved,setOrKeySaved]=useState(false);
   const saveOrKey=()=>{setOpenRouterKey(orKeyDraft);setOrKeySaved(true);setTimeout(()=>setOrKeySaved(false),2000);};
+  const [mistralKeyDraft,setMistralKeyDraft]=useState(getMistralKey());
+  const [mistralKeySaved,setMistralKeySaved]=useState(false);
+  const saveMistralKey=()=>{setMistralKey(mistralKeyDraft);setMistralKeySaved(true);setTimeout(()=>setMistralKeySaved(false),2000);};
   const [hfTokenDraft,setHfTokenDraft]=useState(getHfToken());
   const [hfSaved,setHfSaved]=useState(false);
   const saveHf=()=>{setHfToken(hfTokenDraft);setHfSaved(true);setTimeout(()=>setHfSaved(false),2000);}; // null | "testing" | "ok" | "fail"
@@ -3448,7 +3476,7 @@ function SettingsModal({onClose}){
                 <div>
                   <div className="bg-orange-500/10 border border-orange-500/20 rounded-xl p-4 mb-4">
                     <p className="text-orange-300 text-sm font-medium mb-1">⚡ Groq = Blazing Fast (500+ tokens/sec)</p>
-                    <p className="text-white/40 text-xs leading-relaxed">Get a free API key from GroqCloud. Rate limits are generous — 30 req/min, 14,400 req/day on the free tier. <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" className="text-orange-400 underline">Get a free Groq API key →</a></p>
+                    <p className="text-white/40 text-xs leading-relaxed">Get a free API key from GroqCloud. Free tier: 30 req/min, ≈1,000 req/day + 200K tokens/day per model. <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" className="text-orange-400 underline">Get a free Groq API key →</a></p>
                   </div>
                   <label className="text-white/60 text-sm font-medium block mb-2">Groq API Key</label>
                   <input type="password" placeholder="gsk_..." value={groqKeyDraft} onChange={e=>setGroqKeyDraft(e.target.value)} onKeyDown={e=>e.key==="Enter"&&saveGroqKey()} className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white placeholder-white/30 focus:outline-none focus:border-orange-500 mb-4 font-mono text-sm"/>
@@ -3479,21 +3507,19 @@ function SettingsModal({onClose}){
                   </select>
                 </div>
               )}
-              {/* Cloudflare (only show if cloudflare backend) */}
-              {getBackend()==="cloudflare"&&(
+              {/* Mistral (only show if mistral backend) */}
+              {getBackend()==="mistral"&&(
                 <div>
-                  <div className="bg-orange-500/10 border border-orange-500/20 rounded-xl p-4 mb-4">
-                    <p className="text-orange-300 text-sm font-medium mb-1">☁️ Cloudflare Workers AI — 10K free neurons/day</p>
-                    <p className="text-white/40 text-xs leading-relaxed">75+ models, no credit card. <a href="https://dash.cloudflare.com" target="_blank" rel="noopener noreferrer" className="text-orange-400 underline">Get your Account ID + create an API token →</a></p>
+                  <div className="bg-teal-500/10 border border-teal-500/20 rounded-xl p-4 mb-4">
+                    <p className="text-teal-300 text-sm font-medium mb-1">🌬️ Mistral — free Experiment tier</p>
+                    <p className="text-white/40 text-xs leading-relaxed">~1 request/sec · ≈2,000 requests/day · ~1B tokens/month, free. <a href="https://console.mistral.ai/api-keys" target="_blank" rel="noopener noreferrer" className="text-teal-400 underline">Get a free Mistral API key →</a></p>
                   </div>
-                  <label className="text-white/60 text-sm font-medium block mb-2">Cloudflare Account ID</label>
-                  <input type="text" placeholder="32-character account ID" value={cfAccountIdDraft} onChange={e=>setCfAccountIdDraft(e.target.value)} className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white placeholder-white/30 focus:outline-none focus:border-orange-500 mb-4 font-mono text-sm"/>
-                  <label className="text-white/60 text-sm font-medium block mb-2">Cloudflare API Token</label>
-                  <input type="password" placeholder="Workers AI permission token" value={cfTokenDraft} onChange={e=>setCfTokenDraft(e.target.value)} onKeyDown={e=>e.key==="Enter"&&saveCf()} className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white placeholder-white/30 focus:outline-none focus:border-orange-500 mb-4 font-mono text-sm"/>
-                  <button onClick={saveCf} disabled={!cfAccountIdDraft.trim()||!cfTokenDraft.trim()} className={`w-full py-3 rounded-xl font-semibold transition-all mb-4 ${cfSaved?"bg-green-500 text-white":"bg-gradient-to-r from-orange-500 to-pink-500 text-white hover:opacity-90 disabled:opacity-50"}`}>{cfSaved?"✅ Saved!":"Save Cloudflare Credentials"}</button>
-                  <label className="text-white/60 text-sm font-medium block mb-2">Text Generation Model</label>
-                  <select value={getCloudflareModel()} onChange={e=>setCloudflareModel(e.target.value)} className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white text-sm mb-2 focus:outline-none focus:border-orange-500">
-                    {CLOUDFLARE_MODELS.map(m=><option key={m.id} value={m.id} className="bg-gray-800">{m.label} — {m.desc}</option>)}
+                  <label className="text-white/60 text-sm font-medium block mb-2">Mistral API Key</label>
+                  <input type="password" placeholder="your Mistral key" value={mistralKeyDraft} onChange={e=>setMistralKeyDraft(e.target.value)} onKeyDown={e=>e.key==="Enter"&&saveMistralKey()} className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white placeholder-white/30 focus:outline-none focus:border-teal-500 mb-4 font-mono text-sm"/>
+                  <button onClick={saveMistralKey} disabled={!mistralKeyDraft.trim()} className={`w-full py-3 rounded-xl font-semibold transition-all mb-4 ${mistralKeySaved?"bg-green-500 text-white":"bg-gradient-to-r from-teal-500 to-cyan-500 text-white hover:opacity-90 disabled:opacity-50"}`}>{mistralKeySaved?"✅ Saved!":"Save Mistral Key"}</button>
+                  <label className="text-white/60 text-sm font-medium block mb-2">Model</label>
+                  <select value={getMistralModel()} onChange={e=>setMistralModel(e.target.value)} className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white text-sm mb-2 focus:outline-none focus:border-teal-500">
+                    {MISTRAL_MODELS.map(m=><option key={m.id} value={m.id} className="bg-gray-800">{m.label} — {m.desc}</option>)}
                   </select>
                 </div>
               )}
@@ -3656,6 +3682,7 @@ function Header({onBack,title,subtitle,onSettings,onTour,activeTab,setActiveTab}
           {getBackend()==="cerebras"&&<span className="text-xs text-cyan-400 font-medium px-2 py-1 bg-cyan-500/10 rounded-lg border border-cyan-500/20">🧠 Cerebras 1M/day</span>}
           {getBackend()==="kilo"&&<span className="text-xs text-green-400 font-medium px-2 py-1 bg-green-500/10 rounded-lg border border-green-500/20">🎁 Kilo Free</span>}
           {getBackend()==="cloudflare"&&<span className="text-xs text-orange-400 font-medium px-2 py-1 bg-orange-500/10 rounded-lg border border-orange-500/20">☁️ CF Workers AI</span>}
+          {getBackend()==="mistral"&&<span className="text-xs text-teal-400 font-medium px-2 py-1 bg-teal-500/10 rounded-lg border border-teal-500/20">🌬️ Mistral Free</span>}
           {getBackend()==="openrouter"&&<span className="text-xs text-violet-400 font-medium px-2 py-1 bg-violet-500/10 rounded-lg border border-violet-500/20">📦 OpenRouter Free</span>}
           {getBackend()==="huggingface"&&<span className="text-xs text-yellow-400 font-medium px-2 py-1 bg-yellow-500/10 rounded-lg border border-yellow-500/20">🤗 HuggingFace</span>}
           {getBackend()==="groq"&&(

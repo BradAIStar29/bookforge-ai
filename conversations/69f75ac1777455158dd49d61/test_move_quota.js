@@ -53,7 +53,8 @@ const t=(l,cond)=>{cond?pass++:fail++;console.log((cond?'✅ ':'❌ ')+l);};
   AI_CALLS.length=0;
   r=mk('gemini',{huggingface:true});
   t('huggingface honored in order after groq/openrouter',r.freeEditBackend()==='huggingface');
-  t('cerebras excluded from edit routing (paid trial)',src.includes('const EDIT_FREE_ORDER=["groq","openrouter","huggingface","cloudflare"]'));
+  t('edit order = groq>mistral>openrouter>huggingface, cerebras+cloudflare excluded',src.includes('const EDIT_FREE_ORDER=["groq","mistral","openrouter","huggingface"]'));
+  t('mistral in failover order, cloudflare removed',src.includes('const FAILOVER_ORDER=["groq","mistral","openrouter","huggingface","gemini","puter","cerebras"]'));
 }
 
 // ── Part 2: zero-API chapter/book moves ──

@@ -14,15 +14,16 @@ const getBackend=()=>CONFIG.backend;
 const getGroqKey=()=>CONFIG.groqKey, getCerebrasKey=()=>CONFIG.cerebrasKey;
 const getCloudflareAccountId=()=>CONFIG.cfId, getCloudflareToken=()=>CONFIG.cfTok;
 const getOpenRouterKey=()=>CONFIG.orKey||"", getHfToken=()=>CONFIG.hfToken||"";
+const getMistralKey=()=>CONFIG.mistralKey||"";
 const getKey=()=>CONFIG.gemKey, getUsage=()=>CONFIG.usage;
 const kiloFailureShouldFailover=e=>e?.code==="KILO_ERROR"||e?.code==="TIMEOUT";
 let CF_SESSION_DEAD=false;
 const cfFailureShouldFailover=e=>e?.code==="CF_CORS";
 const notifyCfSwitch=()=>{};
-const notifyBackendSwitch=()=>{}, notifyPuterLowBalance=()=>{};const notifyOutageSwitch=()=>{};const BACKENDS=[{id:'groq',label:'Groq Turbo (x)'},{id:'openrouter',label:'OpenRouter (x)'},{id:'huggingface',label:'HuggingFace (x)'},{id:'cloudflare',label:'Cloudflare (x)'},{id:'cerebras',label:'Cerebras (x)'},{id:'gemini',label:'Gemini (x)'}];
+const notifyBackendSwitch=()=>{}, notifyPuterLowBalance=()=>{};const notifyOutageSwitch=()=>{};const BACKENDS=[{id:'groq',label:'Groq Turbo (x)'},{id:'openrouter',label:'OpenRouter (x)'},{id:'huggingface',label:'HuggingFace (x)'},{id:'mistral',label:'Mistral (x)'},{id:'cerebras',label:'Cerebras (x)'},{id:'gemini',label:'Gemini (x)'}];
 const mk=b=>(prompt,temp,opts)=>{CALLS.push(b);if(FAILMAP[b])throw FAILMAP[b];const res=b+"-result";if(opts&&opts.onStream)opts.onStream(res);return res;};
 const callGroq=mk("groq"),callCerebras=mk("cerebras"),callCloudflare=mk("cloudflare");
-const callGemini=mk("gemini"),callPuter=mk("puter"),callKilo=mk("kilo"),callOpenRouter=mk("openrouter"),callHuggingFace=mk("huggingface");
+const callGemini=mk("gemini"),callPuter=mk("puter"),callKilo=mk("kilo"),callOpenRouter=mk("openrouter"),callHuggingFace=mk("huggingface"),callMistral=mk("mistral");
 
 eval(block); // defines BACKEND_EXHAUSTED, callAI, callAIStream, etc.
 
@@ -43,10 +44,18 @@ const test=`let pass=0,fail=0;const t=(l,c)=>{c?pass++:fail++;console.log((c?'�
   // 3. Chain: Cloudflare also QUOTA → Puter (Kilo never auto-selected)
   CONFIG={backend:"groq",groqKey:"gk",cerebrasKey:"ck",cfId:"cfid",cfTok:"cftok",gemKey:"",usage:0};
   BACKEND_EXHAUSTED.clear();
-  FAILMAP={groq:{code:"QUOTA"},cloudflare:{code:"QUOTA"}};
+  FAILMAP={groq:{code:"QUOTA"}};
   CALLS.length=0;
   const r3=await callAI("hi");
-  t('2-hop chain groq→cloudflare→puter',r3==="puter-result"&&CALLS.join(",")=="groq,cloudflare,puter");
+  t('chain groq QUOTA → (keyless free tiers skipped) → puter',r3==="puter-result"&&CALLS.join(",")=="groq,puter");
+
+  // 3b. Mistral in chain: groq QUOTA → mistral delivers
+  BACKEND_EXHAUSTED.clear();
+  CONFIG={backend:"groq",groqKey:"gk",mistralKey:"mk",cerebrasKey:"",gemKey:"",usage:0};
+  FAILMAP={groq:{code:"QUOTA"}};
+  CALLS.length=0;
+  const r3b=await callAI("hi");
+  t('groq QUOTA → mistral delivers (free tier replacement for cloudflare)',r3b==="mistral-result"&&CALLS.join(",")==="groq,mistral");
 
   // 4. No backend with capacity → QUOTA surfaces (no hang, no loop)
   BACKEND_EXHAUSTED.clear();
@@ -57,12 +66,12 @@ const test=`let pass=0,fail=0;const t=(l,c)=>{c?pass++:fail++;console.log((c?'�
 
   // 5. Streaming path failover with onStream
   BACKEND_EXHAUSTED.clear();
-  CONFIG={backend:"groq",groqKey:"gk",cerebrasKey:"ck",cfId:"cfid",cfTok:"cftok",gemKey:"",usage:0};
+  CONFIG={backend:"groq",groqKey:"gk",mistralKey:"mk",cerebrasKey:"ck",gemKey:"",usage:0};
   FAILMAP={groq:{code:"QUOTA"}};
   CALLS.length=0;
   let streamed=[];
   const r5=await callAIStream("hi",0.8,{onStream:txt=>streamed.push(txt)});
-  t('stream: groq QUOTA → cloudflare delivers stream',r5==="cloudflare-result"&&streamed[0]==="cloudflare-result"&&CALLS[0]==="groq"&&CALLS[1]==="cloudflare");
+  t('stream: groq QUOTA → mistral delivers stream',r5==="mistral-result"&&streamed[0]==="mistral-result"&&CALLS[0]==="groq"&&CALLS[1]==="mistral");
 
   // 6. Gemini daily limit mid-chain → puter
   BACKEND_EXHAUSTED.clear();
@@ -123,26 +132,22 @@ const test=`let pass=0,fail=0;const t=(l,c)=>{c?pass++:fail++;console.log((c?'�
   t('revert clears PUTER_LOW_BALANCE flag',backendAvailable("puter")===true);
   t('gemini still key-guarded after reverts',backendAvailable("gemini")===false);
 
-  // ── Cloudflare CORS-dead scenarios (browser-blocked gateway) ──
-  BACKEND_EXHAUSTED.clear();LAST_FAILOVER_FROM.clear();
-  CONFIG={backend:"cloudflare",groqKey:"gk",cerebrasKey:"",cfId:"cfid",cfTok:"cftok",gemKey:"",usage:0};
-  FAILMAP={cloudflare:{code:"CF_CORS"}};
+  // ── Cloudflare removal invariant (CORS-dead 3x verified → unroutable) ──
+  BACKEND_EXHAUSTED.clear();LAST_FAILOVER_FROM.clear();CF_SESSION_DEAD=false;
+  CONFIG={backend:"groq",groqKey:"gk",cerebrasKey:"",cfId:"cfid",cfTok:"cftok",gemKey:"",usage:0};
+  t('cloudflare unroutable even WITH stored credentials',backendAvailable("cloudflare")===false);
+  t('cloudflare absent from failover order',!FAILOVER_ORDER.includes("cloudflare"));
+  t('cloudflare absent from edit-free order',!EDIT_FREE_ORDER.includes("cloudflare"));
+  t('mistral present in both orders',FAILOVER_ORDER.includes("mistral")&&EDIT_FREE_ORDER.includes("mistral"));
+  // Mistral keyless → skipped; with key → used by quota saver
+  CONFIG={backend:"gemini",groqKey:"",mistralKey:"",cerebrasKey:"",gemKey:"gk1",usage:0};
   CALLS.length=0;
-  const cf1=await callAI("hi");
-  t('cloudflare CORS-dead → in-flight failover to groq',cf1==="groq-result"&&CALLS.join(",")==="cloudflare,groq");
-  t('cloudflare flagged session-dead + unavailable',CF_SESSION_DEAD===true&&backendAvailable("cloudflare")===false);
+  const m1=await callAIEdit("edit op");
+  t('edit routing: no free keys → configured gemini',m1==="gemini-result"&&CALLS.join(",")==="gemini");
+  CONFIG={backend:"gemini",groqKey:"",mistralKey:"mk",cerebrasKey:"",gemKey:"gk1",usage:0};
   CALLS.length=0;
-  const cf2=await callAI("hi");
-  t('later calls skip cloudflare entirely',cf2==="groq-result"&&CALLS[0]==="groq"&&CALLS.length===1);
-  clearBackendFailover("cloudflare");
-  CALLS.length=0;
-  const cf3=await callAI("hi");
-  t('Revert re-tests cloudflare first (still dead → re-marked + failover)',CALLS.join(",")==="cloudflare,groq"&&CF_SESSION_DEAD===true);
-  CF_SESSION_DEAD=false;BACKEND_EXHAUSTED.clear();LAST_FAILOVER_FROM.clear();
-  FAILMAP={cloudflare:{code:"CF_CORS"}};
-  CALLS.length=0;
-  const cf4=await callAIStream("hi",0.8,{onStream:()=>{}});
-  t('stream: cloudflare CORS-dead → groq delivers',cf4==="groq-result"&&CALLS.join(",")==="cloudflare,groq");
+  const m2=await callAIEdit("edit op");
+  t('edit routing: mistral key → edits go to mistral (not gemini)',m2==="mistral-result"&&CALLS.join(",")==="mistral");
   CONFIG={backend:"groq",groqKey:"gk",cerebrasKey:"ck",cfId:"",cfTok:"",gemKey:"",usage:0}; // restore
   console.log(\`\n=== \${pass} passed, \${fail} failed ===\`);
   // ── Outage failover: 5xx / EMPTY / BAD_KEY no longer kill runs ──

@@ -38,7 +38,7 @@ t('queue completes the dual gate: WQ check + improvement rounds after review',sr
 t('queue review stamp no longer overstates gates_passed (review-only)',!src.includes('gates_passed:review.verdict==="PASS"'));
 t('finishSeries exists: enqueues unfinished series books in order + autostarts',src.includes('const finishSeries=async(sid)=>')&&src.includes('!bk.build_complete||!bk.gates_passed')&&src.includes('bfai_queue_autostart\",\"1\")')||src.includes("localStorage.setItem(\"bfai_queue_autostart\",\"1\");navigate(\"queue\")"));
 t('Finish Series button wired on series cards',src.includes('onClick={()=>finishSeries(series.id)}')&&src.includes('Finish Series'));
-t('CF CORS guard: instant CF_CORS throw + session failover + revert',src.includes('code:"CF_CORS"')&&src.includes('CF_SESSION_DEAD=true;const next=nextAvailableBackend("cloudflare")')&&src.includes('if(b==="cloudflare")CF_SESSION_DEAD=false')&&src.includes('&&!CF_SESSION_DEAD'));
+t('Cloudflare removed from routing (dormant guard kept for a possible return)',src.includes('if(b==="cloudflare")return false')&&!src.includes('"groq","cloudflare"')&&src.includes('code:"CF_CORS"'));
 t('scene-mode rewrite: delimited passages with full-chapter fallback',src.includes('<<<P1>>>')&&src.includes('sceneMode=flagged.length>=2')&&src.includes('falls to the full rewrite')||src.includes('scene parse failed'));
 // — compiled output —
 t('compiled carries finisher + cleaner + buttons',(compiled.match(/runFinishToCompletion/g)||[]).length>=4&&compiled.includes('cleanRewriteOutput')&&(compiled.match(/onClick: runFinishToCompletion/g)||[]).length===3);

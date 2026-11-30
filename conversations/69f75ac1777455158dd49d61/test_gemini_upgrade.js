@@ -12,7 +12,7 @@ for(const m of models){x.setGeminiModel(m);check(`Model ${m} selected in actual 
 x.setGeminiModel('not-a-real-model');check('Invalid model rejected',x.getGeminiModel()===models[2]);
 check('Key test and generation share selected model URL',(s.match(/\$\{geminiUrl\(\)\}\?key=/g)||[]).length===2);
 check('Kilo removed from backend picker and auto-failover',!s.slice(s.indexOf('const BACKENDS=['),s.indexOf('const KILO_URL')).includes('id:"kilo"')&&!s.match(/const FAILOVER_ORDER=\[[^\]]*"kilo"/));
-check('Existing Kilo preference resolves to Puter',/saved==="kilo"\?"puter"/.test(s));
+check('Existing Kilo + Cloudflare preferences resolve to Puter',/\(saved==="kilo"\|\|saved==="cloudflare"\)\?"puter"/.test(s));
 check('Key test respects usage cap and accounts for call',/const testKey=async\(\)=>\{[\s\S]{0,250}getUsage\(\)>=DAILY_LIMIT[\s\S]{0,250}trackUsage\(\)/.test(s));
 let bad=0;for(const[n,v]of tests){console.log(`${v?'✅':'❌'} ${n}`);if(!v)bad++;}
 console.log(`${tests.length-bad}/${tests.length} passed`);if(bad)process.exitCode=1;
